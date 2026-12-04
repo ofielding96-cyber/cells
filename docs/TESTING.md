@@ -1,0 +1,77 @@
+# Testing
+
+## How to run
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm test
+```
+
+`tests/run.mjs` starts a static server on a free port and runs two parts:
+
+1. **Node checks**: content and model functions, with no browser.
+2. **Browser checks**: Playwright with headless Chromium. WebGL runs on the SwiftShader software renderer:
+
+   ```
+   --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader
+   ```
+
+Playwright is loaded with `require('playwright')`, and a Chromium build must be available. In the development container these were pre-installed. Elsewhere, install Playwright and a browser:
+
+```bash
+npm i -D playwright
+```
+
+```bash
+npx playwright install chromium
+```
+
+A full run takes about 5–9 minutes with software rendering.
+
+## Latest result
+
+**786 passed, 0 failed.** This was on the final build in the development container (headless Chromium, SwiftShader).
+
+## What is checked
+
+| Section | Examples |
+|---|---|
+| Content integrity | There are 45–60 hotspots with unique IDs, and each has an explanation, structure→function, narration, vocabulary (all defined) and a quick check. Every stop belongs to a checkpoint, and every checkpoint has a challenge. Scale-step and station targets exist. Question IDs are unique and every question has an AO label. Each MCQ has one correct answer, each calculation has a worked solution, and each 6-mark question has levels and indicative content. The three required 6-mark questions are present. Every environment has a field task. Routes and missions reference real stops, hotspots, field tasks and exam sections. There are 8 named badges, and the organelle badge's hotspots exist. Syllable and word-part entries are vocabulary terms. |
+| Calculation marking | `parseNumber` accepts `5 × 10^-3`, `5x10^-3`, `5×10⁻³`, `5e-3`, `1/200`, `1,000`, `1 000`, `×400`, trailing units such as `25 µm`, and `%`. Answers within the rounding tolerance and in standard form are accepted. Wrong values and wrong units are rejected, and a units mistake gets specific feedback. |
+| Investigation models | Osmosis data are reproducible from the seed, cₛ is in a realistic range, and the model gains mass in water, loses mass at 1.0 mol/dm³ and is zero at cₛ. Zero-crossing interpolation is correct. Graticule calibration is correct (3.6 and 14.4 µm per division). SA:V ratios are correct, and the small cube changes completely first. 2ⁿ growth is correct. |
+| Boot | No page errors. The briefing shows on the first visit. `localStorage` uses only `cellularExpedition.*` keys. |
+| Every location | All 28 stops are visited and each environment builds without errors. Every hotspot has a 3D anchor and all 60 markers are created. |
+| Hotspots | Markers are visible in the animal cell. A hotspot opens with the keyboard (focus + Enter) and shows a card with structure → function. Discovery is recorded. |
+| Scale system | The scale HUD is present. A calibrated view shows a scale bar; an illustrative view shows none and is labelled. Changes are announced (aria-live). A scale step travels to the organelle level. The compare tool opens and its equal-size mode is labelled not to scale. The specimen inspector opens. |
+| Field tasks | Structures are pickable. The animal-cell identification task completes from scene picks, then shows its follow-up question. The turgor task completes from the environment controls. |
+| Membrane simulator | Osmosis: in a concentrated outside solution, water leaves the cell and the membrane moves inwards within 30 s. Diffusion, active transport and the "equal" and "dilute" cases were checked with separate scripts during development, not in `npm test`. |
+| Cell cycle | Jumping to mitosis shows doubled DNA with the chromosome number unchanged. Cytokinesis produces two cells. |
+| Investigations | All five open. Microscopy is labelled as simulated and the microscope view carries a SIMULATED label. A calculation accepts standard form (6.4 × 10^1 = 64). |
+| Journal, exam and report | There are 10 journal tabs and each renders without errors. 6-mark questions are present in exam practice and are self-assessed (no keyword marking). Report export is available. |
+| Laboratory hub | The stations menu (T) opens and lists all stations. A station transition works. Return to lab (Q) keeps progress. Progress persists after a reload. |
+| Accessibility | Every visible button has an accessible name. The high contrast and reduced motion settings apply. The vocabulary list shows syllables and word parts. There are no console errors in the walkthrough. |
+| URL parameters | `?mission=microscopy`, `?quality=low`, `?stop=…&intro=0`, and a small touch-screen viewport (390×844). |
+
+Screenshots were also taken throughout development and inspected manually, covering every environment, investigation, the journal and the report.
+
+## What has NOT been tested
+
+- **Real hardware.** No tests were run on real GPUs, school laptops, Chromebooks, tablets or interactive whiteboards. The test prints a frame rate with software WebGL (about 16 fps in the container), which says **nothing** about real devices.
+- **Other browsers.** Firefox and Safari/WebKit were not run. The code avoids browser-specific APIs, but this is unverified.
+- **Assistive technology.** No testing with real screen readers (NVDA, JAWS, VoiceOver, TalkBack) or switch access.
+- **Classrooms.** No teachers or students have used it, and no timing of the routes in real lessons.
+- **Long sessions.** Memory use over a full 2-hour session has not been profiled.
+
+### Suggested manual checks before classroom use
+
+1. Open the app on the school's typical laptop and try Auto quality, then `?quality=low`.
+2. Complete the Express route and check the time taken.
+3. Test with the school's web filter and managed browser (pointer lock, downloads, `localStorage`).
+4. Try keyboard-only use and a screen reader on one route.

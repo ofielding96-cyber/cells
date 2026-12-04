@@ -1,0 +1,34 @@
+# Limitations
+
+## Not yet done or verified
+
+- **No testing on real hardware or in a classroom.** All automated testing ran in headless Chromium with software WebGL (SwiftShader) in a cloud container. Performance on real school laptops, Chromebooks, iPads and interactive whiteboards has **not** been measured. See [TESTING.md](TESTING.md).
+- **No external expert review.** The science was written against the AQA specification, but a subject specialist has not reviewed it.
+- **No student or teacher trials.** Timings for Express, Core and Full are estimates.
+- **No genuine micrographs.** All microscope views are simulated. See SCIENCE_NOTES §1 for how licensed images could be added.
+- **English only.** UI strings are gathered in `src/i18n/strings.js`, but no translations are supplied. Much of the content text in `src/content/` is not yet keyed for translation.
+- **Screen-reader testing** has been automated (ARIA roles, labels, live regions, keyboard paths). It has not been tested with NVDA, JAWS, VoiceOver or TalkBack.
+
+## Scientific simplifications
+
+- 3D models are illustrative. The number of organelles and ribosomes is far lower than in real cells, the cytoplasm is shown semi-transparent and uncrowded, and colours are conventional rather than real.
+- Within a calibrated environment, some structures are deliberately enlarged or shortened so they can be seen: ribosomes enlarged, flagella and axons shortened. Each such change is stated in the scale panel.
+- The specimen gallery, membrane, cell cycle and stem cell environments are not calibrated. No scale bar is shown there, by design.
+- The particle simulations use a few hundred enlarged particles with simplified rules. The osmosis model makes water cross less freely from the more concentrated side, as a stand-in for water potential. It shows the right direction and qualitative behaviour, but random fluctuations can briefly go either way, particularly in the "equal" case.
+- The cell-cycle model shows 4 chromosomes, not 46, and stage durations are not proportional to real ones.
+- All investigation data are simulated, with seeded random variation. They are not real measurements and should not be presented as such.
+- The antimicrobial practical uses a fictional strain and generic "Antibiotic A/B" and "Antiseptic C" rather than real products.
+
+## Assessment
+
+- Extended (6-mark) answers are **self-assessed** against an indicative mark scheme and level descriptors. The app deliberately does not keyword-mark them, so the score depends on honest self-assessment.
+- Calculation marking accepts equivalent forms (standard form, ×, x, ^, commas, units) and stated rounding tolerances. Unusual notations may still be rejected. The feedback shows the worked method.
+
+## Technical
+
+- Progress is stored in `localStorage` for one browser on one device. Clearing site data, private browsing or a different device means progress is lost. Export the HTML report to keep a record.
+- WebGL is required. If WebGL is unavailable or the context is lost, a recovery message is shown.
+- The `dist/app.js` bundle is about 960 kB minified (about 290 kB gzipped). There is no service worker, so "offline" means the page keeps working after loading. It cannot be opened for the first time without a connection.
+- Pointer lock (mouse-look) is optional. Some managed school browsers block it; drag-to-look always works.
+- Speech narration uses the browser's built-in speech synthesis. The available voices vary by device, and narration may be silent where none is installed.
+- Auto quality uses simple device checks (cores, mobile, software renderer). It does not adapt to the frame rate during use. Use `?quality=low` on slow machines.
