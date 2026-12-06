@@ -1,6 +1,6 @@
 {
   "name": "cellular-expedition",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Cellular Expedition: Beyond the Microscope. GCSE Biology virtual field trip covering AQA 8461 Section 4.1 Cell biology. Three.js, no backend.",
   "private": true,
   "type": "module",

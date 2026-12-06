@@ -1,3 +1,4 @@
+import { qMeta } from '../content/curriculum.js';
 import { h, autosave } from './dom.js';
 
 // Renders any question type and records the pupil's response in the store.
@@ -30,7 +31,12 @@ const marksTag = (q) => q.marks ? h('span', { class: 'tag marks' }, `${q.marks} 
 
 export function renderQuestion(q, store, { onDone, compact = false } = {}) {
   const wrap = h('div', { class: `question q-${q.type}` });
-  wrap.append(h('div', { class: 'q-head' }, aoTag(q), marksTag(q), cmdTag(q), q.type === 'short' || q.type === 'extended' ? h('span', { class: 'tag self', title: 'You mark this yourself using the mark scheme' }, 'Self-assessed') : null));
+  const meta = qMeta(q);
+  wrap.append(h('div', { class: 'q-head' }, aoTag(q), marksTag(q), cmdTag(q), q.type === 'short' || q.type === 'extended' ? h('span', { class: 'tag self', title: 'You mark this yourself using the mark scheme' }, 'Self-assessed') : null,
+    meta.tier === 'H' ? h('span', { class: 'tag ht q-tier', title: 'Higher Tier only: optional on the Foundation pathway' }, 'Higher Tier only') : null,
+    meta.bio ? h('span', { class: 'tag bio q-tier', title: 'Separate Biology only; examined at Foundation and Higher Tier' }, 'Biology only') : null,
+    meta.cls === 'beyond' ? h('span', { class: 'tag ext q-tier', title: 'Enrichment: never counted in GCSE scores' }, 'Beyond GCSE') : null,
+    meta.cls === 'support' ? h('span', { class: 'tag q-tier', title: 'Supporting context: skill practice beyond the minimum specification wording' }, 'Context') : null));
   wrap.append(h('p', { class: 'q-prompt' }, q.prompt));
   if (q.figure) wrap.append(h('div', { class: 'q-figure', html: q.figure }));
   const fb = h('div', { class: 'feedback', role: 'status', 'aria-live': 'polite' });
@@ -244,7 +250,7 @@ export function renderQuestion(q, store, { onDone, compact = false } = {}) {
       const v = parseNumber(inp.value);
       if (v == null) { fb.className = 'feedback'; fb.textContent = 'Type a number. You can use decimals, fractions (1/4) or standard form (2.5 × 10^-3 or 2.5e-3).'; return; }
       const attempts = (rec().attempts || 0) + 1;
-      const res = checkCalc(q, v);
+      const res = checkCalc(q, v, inp.value);
       if (res.ok) {
         fb.className = 'feedback good'; fb.textContent = '✔ ' + (q.fb || 'Correct.') + (res.note ? ' ' + res.note : '');
         check.disabled = true; inp.disabled = true; showSol();
@@ -306,9 +312,12 @@ export function parseNumber(str) {
   return Number.isFinite(n) ? n : null;
 }
 /** q.answer (number), q.tol (relative, default 0.02 = 2 %), q.abs (absolute tolerance), q.alts [{value, note}] equivalent answers in other units, q.wrong [{value, hint}] */
-export function checkCalc(q, v) {
+export function checkCalc(q, v, raw) {
   const close = (a, b) => { const tol = q.abs != null ? q.abs : Math.abs(b) * (q.tol ?? 0.02); return Math.abs(a - b) <= tol + 1e-12; };
-  if (close(v, q.answer)) return { ok: true };
+  if (close(v, q.answer)) {
+    if (q.form === 'sf' && raw != null && !isStandardForm(raw)) return { ok: false, hint: 'Your value is right – now write it in standard form, A × 10ⁿ with 1 ≤ A < 10 (for example 8.19 × 10^5).' };
+    return { ok: true };
+  }
   for (const a of q.alts || []) if (close(v, a.value)) return { ok: !a.wrong, note: a.note, hint: a.note };
   for (const w of q.wrong || []) { const tol = Math.abs(w.value) * 0.02; if (Math.abs(v - w.value) <= tol) return { ok: false, hint: w.hint }; }
   if (q.answer !== 0 && Math.abs(v / q.answer) > 0) {
@@ -316,4 +325,13 @@ export function checkCalc(q, v) {
     if (Math.abs(r - Math.round(r)) < 0.01 && Math.round(r) !== 0) return { ok: false, hint: `Your answer is ${10 ** Math.abs(Math.round(r))} times too ${r > 0 ? 'large' : 'small'} – check your unit conversion.` };
   }
   return { ok: false };
+}
+
+/** true if the pupil wrote A × 10^n with 1 ≤ |A| < 10 (also accepts 8.19e5 and superscripts) */
+export function isStandardForm(str) {
+  let s = String(str ?? '').trim().toLowerCase().replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, m => '^' + [...m].map(c => SUP[c]).join(''));
+  s = s.replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/[a-zµμ]+$/i, m => /^e/.test(m) ? m : '');
+  const m = s.match(/^-?(\d+(?:\.\d+)?)(?:[x×*·]10\^?\(?-?\d+\)?|e-?\d+)$/);
+  if (!m) return false;
+  const a = Number(m[1]); return a >= 1 && a < 10;
 }

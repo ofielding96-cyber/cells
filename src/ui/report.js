@@ -3,6 +3,7 @@ import { CHECKPOINTS } from '../content/stops.js';
 import { HOTSPOTS } from '../content/hotspots.js';
 import { CHALLENGES, EXAM } from '../content/questions.js';
 import { FIELD_TASKS } from '../content/fieldtasks.js';
+import { pathwayOf } from '../content/curriculum.js';
 import { computeProgress, checkpointStatus, BADGES, challengeDone, invDone, certificateReady, fieldTaskComplete, INV_NAMES } from '../core/progress.js';
 import { OBS_PROMPTS, PREDICTIONS, SUMMARY_PROMPT, allCalcs } from './journal.js';
 
@@ -26,7 +27,7 @@ function certificateHTML(d) {
     <h1>Cellular Expedition</h1><p style="margin-top:-8px">Beyond the Microscope</p>
     <p>This certifies that</p>
     <div class="name">${esc(d.name || 'Expedition scientist')}</div>
-    <p>has completed the ${esc(certificateReady(d).mode.name)} expedition – a virtual field trip into animal, plant and bacterial cells,<br>investigating cell structure, microscopy, specialisation, cell division, stem cells and transport across membranes<br>(AQA GCSE Biology 8461 · 4.1 Cell biology).</p>
+    <p>has completed the ${esc(certificateReady(d).mode.name)} expedition on the ${esc(pathwayOf(d).name)} pathway – a virtual field trip into animal, plant and bacterial cells,<br>investigating cell structure, microscopy, specialisation, cell division, stem cells and transport across membranes<br>(AQA GCSE Biology 8461 · 4.1 Cell biology).</p>
     <div class="badges-row">${badges.map(b => `<span>${esc(b.name)}</span>`).join('')}</div>
     <p style="margin-top:18px">Awarded ${date()}</p>
   </div>`;
@@ -45,7 +46,7 @@ export function reportHTML(app) {
   const tot = (k) => ['AO1', 'AO2', 'AO3'].reduce((a, x) => a + ao[x][k], 0);
   const cpTitle = (id) => { const c = CHECKPOINTS.find(x => x.id === id); return c ? `Checkpoint ${c.n}: ${c.title}` : id; };
   html += `<h1>Cellular Expedition – Field Journal Report</h1>
-  <p><strong>Name:</strong> ${esc(d.name || '—')} &nbsp; <strong>Date:</strong> ${date()} &nbsp; <strong>Expedition:</strong> ${esc(cert.mode.name)} &nbsp; <strong>Progress:</strong> ${pr.pct}%</p>
+  <p><strong>Name:</strong> ${esc(d.name || '—')} &nbsp; <strong>Date:</strong> ${date()} &nbsp; <strong>Expedition:</strong> ${esc(cert.mode.name)} &nbsp; <strong>Pathway:</strong> ${esc(pathwayOf(d).name)} &nbsp; <strong>Progress:</strong> ${pr.pct}%${pr.enrichment && pathwayOf(d).enrichment ? ` &nbsp; <strong>Enrichment found:</strong> ${pr.enrichment.found} / ${pr.enrichment.total}` : ''}</p>
   <p><strong>Badges:</strong> ${BADGES.filter(b => d.badges[b.id]).map(b => esc(b.name)).join(', ') || 'none yet'}</p>
   <h2>Marks by assessment objective</h2>
   <table><thead><tr><th>AO</th><th>Automatically marked</th><th>Self-assessed</th><th>Total</th></tr></thead><tbody>

@@ -59,6 +59,10 @@ A link can be added to the other apps' menus later if wanted. This version does 
 
 | Purpose | URL suffix |
 |---|---|
+| Foundation group (counts only Foundation content; HT items optional) | `?pathway=foundation` |
+| Higher group | `?pathway=higher` |
+| Enrichment / gifted and talented | `?pathway=advanced` |
+| Foundation microbiology lesson | `?mission=microbiology&pathway=foundation` |
 | Microscopy lesson | `?mission=microscopy` |
 | Osmosis lesson, slow laptops | `?mission=transport&quality=low` |
 | Jump straight to the osmosis simulator | `?stop=t_osmo&intro=0` |

@@ -656,3 +656,33 @@ html.high-contrast .muted, html.high-contrast .small.muted { color: #e4ecf3; }
   #env-ctrl { width: auto; left: 12px; max-height: 30%; bottom: 150px; }
 }
 @media (max-height: 700px) { #env-ctrl { max-height: calc(100% - 260px); } }
+
+/* V1.2 curriculum classification */
+.tag.bio { border-color: #7fd3a0; color: #a8ecc0; }
+.card-sec.objectives .obj-list { list-style: none; padding: 0; margin: 4px 0 0; }
+.card-sec.objectives li { margin: 3px 0; line-height: 1.35; }
+.tag.obj-tag { font-size: .72em; padding: 0 6px; margin-right: 2px; }
+.tag.obj-tag.core { border-color: var(--accent); color: var(--accent); }
+.tag.obj-tag.ht { border-color: #ff9ecf; color: #ffc4e2; }
+.tag.obj-tag.support { border-color: #9fb3c8; color: #c9d6e3; }
+.tag.obj-tag.beyond { border-color: var(--warn); color: var(--warn); }
+.obj-beyond, .obj-support { opacity: .85; }
+.optional-q > .question { border-style: dashed; }
+.q-tier { font-size: .8em; }
+.compare-tbl td, .compare-tbl th { vertical-align: top; }
+.res-demo { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+.res-demo figure { margin: 0; text-align: center; }
+.res-demo canvas { border: 1px solid #55687a; border-radius: 6px; image-rendering: pixelated; background: #fff; }
+.sim-thumbs { display: flex; gap: 10px; flex-wrap: wrap; }
+.sim-thumbs figure { margin: 0; text-align: center; }
+.sim-thumbs canvas { width: 180px; height: 180px; border-radius: 50%; }
+.sim-thumbs figure { max-width: 200px; }
+.img-label { font-size: .75em; letter-spacing: .04em; text-transform: uppercase; color: var(--warn); }
+.osmo-cells svg { max-width: 100%; height: auto; }
+.img-label { display: inline-block; padding: 1px 6px; margin: 0 3px 2px 0; border-radius: 4px; border: 1px solid currentColor; font-weight: 700; }
+.img-label.sim { color: #f0a35e; } .img-label.illus { color: #c3b0ff; } .img-label.real { color: var(--good); }
+.est-wrap svg { width: min(420px, 100%); height: auto; display: block; }
+.res-cv-wrap { max-width: 100%; overflow: auto; border-radius: 6px; }
+.osmo-cells svg { width: 100%; max-width: 620px; height: auto; background: #fff; border-radius: 8px; color: #111; }
+.osmo-cells svg text { fill: #111; }
+.callout, .note { border-left: 4px solid var(--accent, #4aa3df); background: rgba(74,163,223,.08); padding: 8px 12px; border-radius: 6px; margin: 8px 0; }

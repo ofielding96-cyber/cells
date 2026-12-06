@@ -5,7 +5,10 @@
 - **No testing on real hardware or in a classroom.** All automated testing ran in headless Chromium with software WebGL (SwiftShader) in a cloud container. Performance on real school laptops, Chromebooks, iPads and interactive whiteboards has **not** been measured. See [TESTING.md](TESTING.md).
 - **No external expert review.** The science was written against the AQA specification, but a subject specialist has not reviewed it.
 - **No student or teacher trials.** Timings for Express, Core and Full are estimates.
-- **No genuine micrographs.** All microscope views are simulated. Version 1.1 did not add a micrograph gallery, because no images with a confirmed licence were available. See SCIENCE_NOTES §1 for how licensed images could be added.
+- **No genuine micrographs.** All microscope views are simulated, and every image is labelled SIMULATED or ILLUSTRATIVE. Version 1.2 again did not add a micrograph gallery: Wikimedia Commons could not be reached from the build environment, and the images supplied with the brief were watermarked or had no licence information. Questions on interpreting unfamiliar images use simulated images and described scale bars. See SCIENCE_NOTES §1 for how licensed images could be added.
+- **Curriculum classification not externally reviewed.** The Core / Higher Tier / Supporting / Beyond GCSE classification and the Biology-only flags (V1.2) follow the published specification text. They have not been checked by AQA, an examiner or another teacher. See [CURRICULUM_AUDIT.md](CURRICULUM_AUDIT.md).
+- **Partially covered specification points:** algal cell walls and cloning plants from meristems are in the text but have no dedicated question. Isotonic and energy drinks in sport (WS 1.5) are not included.
+- **Cross-expedition allocation not verified.** Exchange surfaces are compared only briefly here; the detail is allocated to the Digestive, Respiratory, Botanical and Bloodstream expeditions. Those apps were not changed or checked in this release.
 - **English only.** UI strings are gathered in `src/i18n/strings.js`, but no translations are supplied. Much of the content text in `src/content/` is not yet keyed for translation.
 - **Screen-reader testing** has been automated (ARIA roles, labels, live regions, keyboard paths). It has not been tested with NVDA, JAWS, VoiceOver or TalkBack.
 
@@ -24,6 +27,9 @@
 
 ## Assessment
 
+- Pathways change only what counts towards the percentage, scores and badges. On Foundation, Higher Tier-only items (standard form for bacterial populations) are still shown and can be attempted, but are not counted. Supporting-context questions inside checkpoints are counted; supporting-only and Beyond GCSE hotspots are not.
+- Percentiles use the nearest-rank method, which is stated in the app. Other methods (interpolation) give slightly different answers for some data sets.
+- The estimation task accepts a range (± 4 percentage points). It cannot check how the pupil counted squares.
 - Extended (6-mark) answers are **self-assessed** against an indicative mark scheme and level descriptors. The app deliberately does not keyword-mark them, so the score depends on honest self-assessment.
 - Calculation marking accepts equivalent forms (standard form, ×, x, ^, commas, units) and stated rounding tolerances. Unusual notations may still be rejected. The feedback shows the worked method.
 

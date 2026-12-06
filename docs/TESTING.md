@@ -78,3 +78,50 @@ The plant compartment and leaf checks were also run separately at `?quality=high
 2. Complete the Express route and check the time taken.
 3. Test with the school's web filter and managed browser (pointer lock, downloads, `localStorage`).
 4. Try keyboard-only use and a screen reader on one route.
+
+## Version 1.2 regression checks
+
+Added to `tests/run.mjs`. These are automated checks in Node and headless Chromium, not classroom or real-device tests.
+
+- **Classification:**
+  - every question (checkpoints, exam and investigations) has curriculum metadata, and every metadata entry refers to a real question;
+  - every hotspot is classified;
+  - no legacy `ht` flags remain.
+- **Tiering:**
+  - only 4.1.1.6 standard-form items are Higher Tier, and each requires standard form;
+  - the bacterial calculations (mb_q2, mb_q5, xb4, gr_q1, gr_q2, gr_q4, gr_q5) and the πr² items are Foundation and Higher.
+- **Biology-only flags:** culturing items are flagged; combined-science items are not.
+- **Pathways:**
+  - Foundation counts the bacterial calculations and excludes only HT items;
+  - Higher and Advanced count HT;
+  - an unknown pathway falls back to Higher;
+  - `?pathway=foundation` works in the browser.
+- **Completion criteria:**
+  - discovering enrichment hotspots never changes the percentage on any pathway;
+  - required hotspots do;
+  - the Foundation microbiology checkpoint completes without the HT item, and the Higher one does not;
+  - the exam score includes or excludes xb4h by pathway;
+  - badges never require optional hotspots.
+- **Marking:**
+  - `isStandardForm` accepts and rejects the expected notations;
+  - HT items reject correct values that are not in standard form, and show a hint in the browser;
+  - Foundation items accept any correct form.
+- **Inhibition zones:**
+  - total area includes the disc and clear area excludes it;
+  - the control has a clear area of 0;
+  - xb8 marks the clear area;
+  - every zone calculation states its convention;
+  - the browser table shows both area columns.
+- **Water uptake:** rate = mass ÷ time.
+- **Percentiles:** nearest-rank values; the 50th percentile is not the mean.
+- **Size:**
+  - unit conversions and orders of magnitude;
+  - the estimation answer is in a sensible range;
+  - image size = real size × magnification;
+  - drawing labels use ruled lines;
+  - drawing magnification is distinguished from microscope magnification.
+- **SA:V:** the same distance is diffused into every cube; the proportion reached differs.
+- **Investigations:** all six investigations open, including the new F. Size; the size investigation shows labelled SIMULATED images.
+- **Low graphics quality:** `?quality=low` still boots without errors (existing check).
+
+V1.2 result in the development container: **all checks passed** (see the CHANGELOG for the count). There were no V1.1 regressions: every earlier check still runs and passes.

@@ -5,7 +5,8 @@ import { CHALLENGES, EXAM } from '../content/questions.js';
 import { VOCAB, SYL, PARTS } from '../content/vocab.js';
 import { FIELD_TASKS } from '../content/fieldtasks.js';
 import { renderQuestion } from './quiz.js';
-import { computeProgress, checkpointStatus, BADGES, examSectionDone, invDone, challengeDone, certificateReady, expeditionScope, fieldTaskComplete, examQuestions, INV_NAMES } from '../core/progress.js';
+import { computeProgress, checkpointStatus, BADGES, examSectionDone, invDone, challengeDone, certificateReady, expeditionScope, fieldTaskComplete, examQuestions, INV_NAMES, countedQs } from '../core/progress.js';
+import { pathwayOf, vocabClass, VOCAB_BIO, CLS, hotspotOptional, HOTSPOT_CLASS } from '../content/curriculum.js';
 import { printReport, downloadReport, openCertificate, aoBreakdown } from './report.js';
 import { openInvestigation } from './investigations.js';
 import { SPECIMENS } from './scale.js';
@@ -115,7 +116,7 @@ export function openJournal(app, startTab = 'observations') {
           h('h3', {}, `${cp.n}. ${cp.title} `, h('span', { class: `status-pill ${st.complete ? 'ok' : 'todo'}` }, st.complete ? 'complete' : st.visited ? 'in progress' : 'not visited')),
           h('details', { class: 'more collected-box', open: found.length > 0 && found.length <= 3 },
             h('summary', {}, h('span', { class: 'src-tag collected' }, 'Collected information'), ` ${found.length}/${st.total} discoveries`),
-            found.length ? h('ul', { class: 'disc-list small' }, found.map(x => h('li', {}, h('strong', {}, x.title), x.ext ? h('span', { class: 'tag ext' }, 'beyond GCSE') : null, ' – key terms: ', h('span', { html: highlightVocab((x.vocab || []).join(', ')) })))) : h('p', { class: 'small muted' }, 'No discoveries recorded yet.')),
+            found.length ? h('ul', { class: 'disc-list small' }, found.map(x => h('li', {}, h('strong', {}, x.title), hotspotOptional(x.id) ? h('span', { class: 'tag obj-tag support' }, 'Optional') : null, HOTSPOT_CLASS[x.id]?.bio ? h('span', { class: 'tag bio' }, 'Biology only') : null, ' – key terms: ', h('span', { html: highlightVocab((x.vocab || []).join(', ')) })))) : h('p', { class: 'small muted' }, 'No discoveries recorded yet.')),
           h('div', { class: 'own-box' },
             h('p', { class: 'small', style: { margin: '6px 0 4px' } }, h('span', { class: 'src-tag own' }, 'My own observations')),
             h('label', { class: 'small' }, OBS_PROMPTS[cp.id]),
@@ -162,7 +163,7 @@ export function openJournal(app, startTab = 'observations') {
         grid.innerHTML = '';
         keys.forEach(k => {
           const ok = unlocked.has(k.toLowerCase()) || showAll.checked, parts = wp ? (PARTS[k] || []) : [];
-          grid.append(h('div', { class: `vocab-item ${ok ? '' : 'locked'}` }, h('strong', {}, k), syl && SYL[k] ? h('span', { class: 'syl' }, ` (${SYL[k]})`) : null,
+          grid.append(h('div', { class: `vocab-item ${ok ? '' : 'locked'}` }, h('strong', {}, k), h('span', { class: `tag obj-tag ${vocabClass(k)}`, title: CLS[vocabClass(k)].desc }, CLS[vocabClass(k)].short), VOCAB_BIO.includes(k.toLowerCase()) ? h('span', { class: 'tag bio' }, 'Biology only') : null, syl && SYL[k] ? h('span', { class: 'syl' }, ` (${SYL[k]})`) : null,
             h('button', { class: 'icon-btn say', 'aria-label': `Say ${k}`, title: 'Hear the word', onclick: () => app.audio.speak(k) }, '🔊'), h('br'),
             h('span', { class: 'small' }, ok ? VOCAB[k] : 'Not yet discovered'),
             parts.length ? h('div', { class: 'small wp' }, 'Word parts: ', parts.map(([p, m]) => `${p} = ${m}`).join(' · ')) : null));
@@ -214,7 +215,7 @@ export function openJournal(app, startTab = 'observations') {
       return h('div', {}, h('p', { class: 'muted' }, `${done} of ${items.length} calculations completed. Answers in any equivalent form are accepted (e.g. 0.005, 5 × 10^-3, 5e-3), with sensible rounding. Show your working: after two attempts a worked solution appears.`),
         h('div', { class: 'card formula' }, h('h3', {}, 'Key formulae'), h('ul', { class: 'small' },
           h('li', {}, 'magnification = size of image ÷ size of real object'), h('li', {}, '1 mm = 1000 µm · 1 µm = 1000 nm'), h('li', {}, '% change in mass = (final − initial) ÷ initial × 100'),
-          h('li', {}, 'area of a circle = πr²'), h('li', {}, 'surface area : volume ratio = SA ÷ V, written as x : 1'), h('li', {}, h('span', { class: 'tag ht' }, 'HT'), ' bacteria after n divisions = starting number × 2ⁿ'))),
+          h('li', {}, 'area of a circle = πr²'), h('li', {}, 'surface area : volume ratio = SA ÷ V, written as x : 1'), h('li', {}, 'number of bacteria = starting number × 2ⁿ, where n = time ÷ mean division time (both tiers, Biology only); ', h('span', { class: 'tag ht' }, 'HT'), ' give the answer in standard form'))),
         ...items.map(({ q, src }) => h('div', {}, h('p', { class: 'small muted', style: { margin: '10px 0 0' } }, src), renderQuestion(q, store, {}))));
     },
     exam() {
@@ -222,17 +223,18 @@ export function openJournal(app, startTab = 'observations') {
       const wrap = h('div', {});
       const scoreLine = h('p', { class: 'muted', role: 'status' });
       const upd = () => {
-        const qs = EXAM.flatMap(s => s.questions);
+        const qs = countedQs(store.data, EXAM.flatMap(s => s.questions)); // only items on the learner's pathway are scored
         const got = qs.reduce((a, q) => a + (store.data.answers[q.id]?.done ? (store.data.answers[q.id].score || 0) : 0), 0);
         const max = qs.reduce((a, q) => a + (q.marks || 1), 0);
-        scoreLine.textContent = `Answered ${qs.filter(q => store.data.answers[q.id]?.done).length} of ${qs.length} · Score so far ${got} / ${max}. Objective questions score your first attempt; written answers are self-assessed against the mark scheme.`;
+        scoreLine.textContent = `${pathwayOf(store.data).name} pathway: answered ${qs.filter(q => store.data.answers[q.id]?.done).length} of ${qs.length} · Score so far ${got} / ${max}. Objective questions score your first attempt; written answers are self-assessed against the mark scheme.${pathwayOf(store.data).id === 'foundation' ? ' Higher Tier-only questions are optional and not included in your score.' : ''}`;
       };
       upd();
       wrap.append(h('p', {}, 'Original AQA-style questions. AO1 = knowledge and understanding, AO2 = application, AO3 = analysis, interpretation and evaluation. Hover a command word for what it asks you to do.'), scoreLine);
       EXAM.forEach(sec => {
         const inc = sc.exam.includes(sec), qs = examQuestions(sec, sc.ex);
         const det = h('details', { class: 'exam-sec', open: inc }, h('summary', {}, h('strong', {}, sec.title), examSectionDone(store.data, sec) && inc ? ' ✓' : '', inc ? '' : h('span', { class: 'small muted' }, ' – optional in this expedition')));
-        sec.questions.forEach(q => det.append(h('div', { class: inc && !qs.includes(q) ? 'optional-q' : '' }, renderQuestion(q, store, { onDone: upd }))));
+        const counted = countedQs(store.data, qs);
+        sec.questions.forEach(q => det.append(h('div', { class: inc && !counted.includes(q) ? 'optional-q' : '' }, renderQuestion(q, store, { onDone: upd }))));
         wrap.append(det);
       });
       return wrap;

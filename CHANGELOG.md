@@ -1,5 +1,108 @@
 # Changelog
 
+## 1.2.0 – 2026-12-06: AQA curriculum compliance and scientific quality assurance
+
+A curriculum and assessment release. There is no graphical redesign: the V1.1 environments and visuals are unchanged, and no feature was removed. The full audit is in [docs/CURRICULUM_AUDIT.md](docs/CURRICULUM_AUDIT.md); the requirement-by-requirement matrix is in [docs/AQA_COVERAGE.md](docs/AQA_COVERAGE.md).
+
+### Bacterial population calculations are for both tiers
+
+- Corrected throughout: mb_q2, xb4, Investigation E, the investigation menu and the formula sheet no longer call the calculation Higher Tier.
+- Only giving the answer in standard form is Higher Tier. There are new HT items (gr_q2h, gr_q7h, mb_q4, xb4h), and they are marked correct only when written in standard form.
+- New both-tier items vary the starting number and division time, and need time-unit conversions and data interpretation (mb_q5, gr_q4, gr_q5). A binary fission question has also been added.
+- The exponential-growth assumption is stated in every prompt and tested.
+- Log graphs and the limiting-factors model are moved into a labelled enrichment panel.
+- The Practical Scientist badge now needs a correct bacterial calculation and is open to both tiers.
+
+### Classification and pathways
+
+- New `src/content/curriculum.js` classifies every hotspot objective, question and vocabulary term. The classes are GCSE Core, Higher Tier only, Supporting context and Beyond GCSE. Biology only is a separate flag.
+- Hotspots are optional only when they contain no compulsory content. Optional hotspots never count towards the percentage, checkpoints, scores or badges.
+- Hotspot cards show "What you need to know", with each objective tagged.
+- New pathways: GCSE Foundation, GCSE Higher (default) and Advanced Exploration (an enrichment tracker that never changes the percentage). They are set from the intro, from Settings or with `?pathway=`.
+- Pathways are independent of the Express, Core and Full lengths, and every pathway keeps access to every environment.
+- The Core length now includes all three required practicals.
+
+### Practicals and investigations
+
+- **RP1 microscopy:**
+  - ruled straight label lines;
+  - a full drawing-conventions checklist;
+  - safe low-power-first focusing;
+  - an image-size calculation;
+  - an explanation of microscope magnification vs drawing magnification vs screen magnification, with a question.
+- **RP2 antimicrobials:**
+  - one stated convention: total diameter including the disc;
+  - table columns for total area (including the disc) and clear area (excluding the disc);
+  - the water control shows no inhibition;
+  - sterilised dishes and media, nutrient broth, and storing plates upside down;
+  - factors affecting zone size;
+  - "a larger zone does not prove a better treatment".
+- **RP3 osmosis:**
+  - justified exclusion of anomalies;
+  - rate of water uptake, mean vs instantaneous;
+  - percentiles from a fictional data set;
+  - an animal and plant cell comparison diagram (burst, normal, shrink; the wall resists expansion);
+  - all data labelled simulated.
+- **SA:V:**
+  - cuboid SA:V;
+  - proportion reached vs distance diffused (diffusion is not faster in small cubes);
+  - a compact comparison of exchange surfaces across lungs, small intestine, gills, roots and leaves, showing which expedition covers each in detail.
+- **New Investigation F, "Cell size, estimation and resolution":**
+  - cm, mm, µm and nm conversions;
+  - standard form;
+  - "how many times larger" and orders of magnitude;
+  - grid estimation of relative area;
+  - why we estimate;
+  - a demo showing that enlarging a low-resolution image adds no detail;
+  - simulated specimen images with identification and scale-bar questions;
+  - calibrated, typical, illustrative and enlarged sizes.
+
+### Content corrections
+
+- **Diffusion:**
+  - O₂, CO₂ and urea examples;
+  - gases and solutions; no membrane needed;
+  - channels are not required (facilitated diffusion is Beyond GCSE);
+  - the specification's three factors.
+- **Osmosis:** water crosses both ways; no net movement at equal concentrations.
+- **Active transport:**
+  - sugar absorption from the gut;
+  - carriers can be passive; the ATP pump is a simplified example;
+  - respiration off stops active transport only.
+- **Cell cycle:**
+  - the DNA doubles but the chromosome count (by centromeres) does not;
+  - identical daughter cells;
+  - mitosis for growth, development, repair and replacement;
+  - phase names not needed.
+- **Differentiation:**
+  - "In mature animals, cell division is mainly restricted to repair and replacement";
+  - differentiating cells acquire sub-cellular structures.
+- **Stem cells:**
+  - diabetes and paralysis as potential treatments;
+  - viral infection risk;
+  - therapeutic cloning "not rejected", which reduces the risk but does not guarantee success.
+- **Root hair cell:** the full plant-cell structure is stated; not all plant cells have chloroplasts.
+- **3D scale bar:** "valid only at the plane in focus".
+
+### Assessment
+
+- 49 new items across checkpoints, exam practice and investigations. Every item now has spec, tier, class and Biology-only metadata.
+- Assessment-objective labels corrected by what pupils actually do: os_q2, st_q2, micro_eval and mb_ctrl.
+- Question headers show "Higher Tier only", "Biology only", "Context" and "Beyond GCSE" tags.
+- On Foundation, exam scores exclude HT items.
+
+### Documentation and tests
+
+- New: [docs/CURRICULUM_AUDIT.md](docs/CURRICULUM_AUDIT.md), with the cross-expedition allocation table.
+- Rewritten: [docs/AQA_COVERAGE.md](docs/AQA_COVERAGE.md).
+- Updated: README, SCIENCE_NOTES (§9), LIMITATIONS, TESTING and DEPLOYMENT (pathway links).
+- New regression checks for classification, Foundation access to bacterial calculations, enrichment not affecting completion, standard-form marking, inhibition-zone conventions, water uptake, percentiles, drawing scale and pathways.
+- Result in the development container: **1397 automated checks passed**, using headless Chromium with software WebGL. No classroom or real-device testing has been done.
+
+### Not done
+
+- **Micrograph gallery.** No image with a licence that could be verified was available, so the gallery was not added. The simulation is kept, and every image is labelled.
+
 ## 1.1.0 – 2026-12-06: scientific visual refinement
 
 A refinement release. No content, assessment, investigation, journal, progress, achievement, accessibility or mission-link behaviour was removed or redesigned. Before and after screenshots of 11 views are in `docs/screenshots/`.

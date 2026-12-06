@@ -90,6 +90,91 @@ ok(inv.savStats(1).ratio === 6 && inv.savStats(3).ratio === 2, 'SA:V ratios');
 ok(inv.changedFrac(1, 10) === 1 && inv.changedFrac(3, 10) < 1, 'small cube changes completely first');
 ok(inv.bacteriaAfter(1, 120, 20) === 64 && inv.bacteriaAfter(500, 300, 30) === 512000, '2ⁿ bacterial growth');
 
+section('V1.2 curriculum classification');
+const CUR = await import('../src/content/curriculum.js');
+const PROG = await import('../src/core/progress.js');
+const invSrc = fs.readFileSync(path.join(root, 'src/ui/investigations.js'), 'utf8');
+const invIds = new Set([...invSrc.matchAll(/id: '([A-Za-z0-9_]+)', type: '/g)].map(m => m[1]));
+if (invSrc.includes('id: `sav_r${s}`')) [1, 2, 3].forEach(n => invIds.add(`sav_r${n}`));
+const allIds = new Set([...ALL_QUESTIONS().map(q => q.id), ...invIds]);
+ALL_QUESTIONS().forEach(q => ok(CUR.QUESTION_META[q.id], `question ${q.id} has curriculum metadata`));
+invIds.forEach(id => ok(CUR.QUESTION_META[id], `investigation question ${id} has curriculum metadata`));
+Object.keys(CUR.QUESTION_META).forEach(id => ok(allIds.has(id), `metadata entry ${id} refers to a real question`));
+Object.entries(CUR.QUESTION_META).forEach(([id, m]) => ok(['FH', 'H'].includes(m.tier) && CUR.CLS[m.cls] && /^4\.1/.test(m.spec), `metadata ${id} is well formed`));
+HOTSPOTS.forEach(h => ok(CUR.HOTSPOT_CLASS[h.id] && CUR.HOTSPOT_CLASS[h.id].obj.length > 0, `hotspot ${h.id} is classified`));
+Object.keys(CUR.HOTSPOT_CLASS).forEach(id => ok(hsIds.has(id), `classification ${id} refers to a real hotspot`));
+ok(ALL_QUESTIONS().every(q => q.ht === undefined), 'no legacy ht flags on questions');
+ok(!/ht: true/.test(invSrc), 'no legacy ht flags in investigations');
+// only standard-form items are Higher Tier
+const htIds = Object.entries(CUR.QUESTION_META).filter(([, m]) => m.tier === 'H').map(([id]) => id);
+const byId = Object.fromEntries(ALL_QUESTIONS().map(q => [q.id, q]));
+ok(htIds.length >= 4 && htIds.every(id => /4\.1\.1\.6/.test(CUR.QUESTION_META[id].spec)), 'Higher Tier items are all 4.1.1.6', htIds.join(','));
+htIds.filter(id => byId[id]).forEach(id => ok(byId[id].form === 'sf', `HT item ${id} requires standard form`));
+// bacterial population calculations are for BOTH tiers
+['mb_q2', 'mb_q5', 'xb4', 'gr_q1', 'gr_q2', 'gr_q4', 'gr_q5'].forEach(id => ok(CUR.QUESTION_META[id].tier === 'FH', `bacterial calculation ${id} is Foundation and Higher`));
+['mb_q1', 'mb_area_C', 'mb_area_C_clear', 'xb8'].forEach(id => ok(CUR.QUESTION_META[id].tier === 'FH', `πr² item ${id} is Foundation and Higher`));
+ok(['mb_q2', 'xb4', 'gr_q1', 'mb_area_C'].every(id => CUR.QUESTION_META[id].bio), 'culturing items flagged Biology only');
+ok(!CUR.QUESTION_META.mi_q1.bio && !CUR.QUESTION_META.os_q1.bio, 'combined-science items not flagged Biology only');
+const F = CUR.PATHWAYS.foundation, Hh = CUR.PATHWAYS.higher, A = CUR.PATHWAYS.advanced;
+ok(CUR.questionCounts({ id: 'gr_q1' }, F) && CUR.questionCounts({ id: 'mb_q2' }, F) && CUR.questionCounts({ id: 'xb4' }, F), 'Foundation counts the bacterial calculations');
+ok(!CUR.questionCounts({ id: 'gr_q2h' }, F) && !CUR.questionCounts({ id: 'xb4h' }, F) && !CUR.questionCounts({ id: 'mb_q4' }, F), 'Foundation excludes only HT standard-form items');
+ok(CUR.questionCounts({ id: 'gr_q2h' }, Hh) && CUR.questionCounts({ id: 'xb4h' }, A), 'Higher and Advanced count HT items');
+ok(ALL_QUESTIONS().filter(q => !CUR.questionCounts(q, F)).every(q => CUR.qMeta(q).tier === 'H'), 'nothing but HT is excluded from Foundation');
+ok(CUR.hotspotOptional('h_dna_helix') && CUR.hotspotOptional('h_b_flagellum') && !CUR.hotspotOptional('h_a_chromatin') && !CUR.hotspotOptional('h_sc_adult'), 'optional hotspots are those without core content');
+HOTSPOTS.filter(h => CUR.hotspotOptional(h.id)).forEach(h => ok(!CUR.HOTSPOT_CLASS[h.id].obj.some(o => o[0] === 'core' || o[0] === 'ht'), `optional hotspot ${h.id} has no compulsory content`));
+ok(PROG.INV_NAMES.size && inv.INV_INFO.size && !inv.INV_INFO.growth.ht, 'size investigation exists; growth not marked HT');
+ok(EXPEDITIONS.core.investigations.includes('microbio') && EXPEDITIONS.core.investigations.includes('micro') && EXPEDITIONS.core.investigations.includes('osmo'), 'core route includes all three required practicals');
+
+section('V1.2 completion criteria');
+const fresh = (pw, ex = 'full') => ({ version: 1, expedition: ex, pathway: pw, visited: {}, unlocked: { 0: true }, hotspots: {}, answers: {}, fieldTasks: {}, observations: {}, predictions: {}, investigations: {}, badges: {}, drawings: {}, comparisons: {}, flags: {} });
+['foundation', 'higher', 'advanced'].forEach(pw => {
+  const d = fresh(pw), p0 = PROG.computeProgress(d).pct;
+  HOTSPOTS.filter(h => CUR.hotspotOptional(h.id)).forEach(h => { d.hotspots[h.id] = true; });
+  ok(PROG.computeProgress(d).pct === p0, `${pw}: discovering enrichment hotspots does not change the percentage`);
+  const d2 = fresh(pw); HOTSPOTS.filter(h => !CUR.hotspotOptional(h.id)).forEach(h => { d2.hotspots[h.id] = true; });
+  ok(PROG.computeProgress(d2).pct > p0, `${pw}: required hotspots raise the percentage`);
+});
+const dF = fresh('foundation'), dH = fresh('higher');
+CHALLENGES.microbio.filter(q => CUR.qMeta(q).tier === 'FH').forEach(q => { dF.answers[q.id] = { done: true }; dH.answers[q.id] = { done: true }; });
+ok(PROG.challengeDone(dF, 'microbio'), 'Foundation: microbiology checkpoint complete without the HT item');
+ok(!PROG.challengeDone(dH, 'microbio'), 'Higher: microbiology checkpoint needs the HT standard-form item');
+const dx = fresh('foundation'); dx.answers.xb4h = { done: true, score: 3 };
+ok(!PROG.countedQs(dx, EXAM[1].questions).some(q => q.id === 'xb4h'), 'Foundation exam score excludes xb4h');
+ok(PROG.countedQs(fresh('higher'), EXAM[1].questions).some(q => q.id === 'xb4h'), 'Higher exam score includes xb4h');
+ok(ORGANELLE_SET.every(id => !CUR.hotspotOptional(id)), 'badges never require an optional (enrichment) hotspot');
+ok(PROG.computeProgress(fresh('advanced')).enrichment.total > 0, 'advanced pathway tracks enrichment separately');
+ok(CUR.pathwayOf({}).id === 'higher' && CUR.pathwayOf({ pathway: 'nonsense' }).id === 'higher', 'unknown pathway falls back to Higher');
+
+section('V1.2 calculations and conventions');
+const { isStandardForm } = await import('../src/ui/quiz.js');
+[['8.19 × 10^5', true], ['8.19x10^5', true], ['8.19×10⁵', true], ['8.19e5', true], ['819200', false], ['81.9 × 10^4', false], ['0.5 × 10^6', false], ['2 × 10^-6', true]].forEach(([t, v]) => ok(isStandardForm(t) === v, `isStandardForm("${t}") = ${v}`));
+const sfQ = byId.mb_q4;
+ok(!checkCalc(sfQ, parseNumber('819200'), '819200').ok, 'HT standard-form item rejects ordinary notation');
+ok(checkCalc(sfQ, parseNumber('8.192 × 10^5'), '8.192 × 10^5').ok, 'HT standard-form item accepts standard form');
+ok(checkCalc(byId.xb4, parseNumber('256000'), '256000').ok && checkCalc(byId.xb4, parseNumber('2.56 × 10^5'), '2.56 × 10^5').ok, 'Foundation bacterial item accepts any correct form');
+ok(checkCalc(byId.mb_q5, 1600).ok && !checkCalc(byId.mb_q5, 500).ok, 'varied starting number and division time (50 × 2⁵)');
+ok(inv.bacteriaAfter(50, 150, 30) === 1600 && inv.bacteriaAfter(1, 480, 20) === 16777216, 'growth model with unit conversion');
+// inhibition zones
+const Z = inv.zoneAreas(20);
+ok(Math.abs(Z.total - Math.PI * 100) < 1e-9 && Math.abs(Z.clear - Math.PI * 91) < 1e-9, 'zone areas: total includes disc, clear excludes disc');
+ok(inv.zoneAreas(6).clear === 0 && inv.zoneAreas(0).clear === 0, 'control disc: no inhibition, clear area 0');
+ok(checkCalc(byId.xb8, 286).ok && !checkCalc(byId.xb8, Math.PI * 100).ok, 'xb8 marks the clear area excluding the disc');
+ok(EXAM.flatMap(s => s.questions).concat(CHALLENGES.microbio).filter(q => /zone/.test(q.prompt || '') && q.type === 'calc').every(q => /includ|EXCLUD|exclud|total/i.test(q.prompt)), 'every zone calculation states its convention');
+ok(/zoneAreas\(z\.control/.test(invSrc) && /no inhibition/.test(invSrc), 'investigation treats the water control as no inhibition');
+// water uptake and percentiles
+ok(Math.abs(inv.uptakeRate(0.6, 4) - 0.15) < 1e-12 && checkCalc(byId.xb6, 0.15).ok && !checkCalc(byId.xb6, 2.4).ok, 'water uptake rate = mass ÷ time');
+ok(inv.percentile(inv.PCTILE_DATA, 90) === 7.8 && inv.percentile(inv.PCTILE_DATA, 25) === 4.2 && inv.percentile(inv.PCTILE_DATA, 100) === 11.2, 'nearest-rank percentiles');
+ok(checkCalc(byId.xb7, 5).ok && !checkCalc(byId.xb7, 5.09).ok, 'xb7 50th percentile is the median, not the mean');
+// size, conversions, drawing scale
+ok(inv.convertLen(0.15, 'mm', 'µm') === 150 && Math.abs(inv.convertLen(25, 'nm', 'µm') - 0.025) < 1e-12 && inv.convertLen(1, 'cm', 'mm') === 10, 'unit conversions');
+ok(inv.ordersOfMagnitude(20, 2) === 1 && inv.ordersOfMagnitude(100000, 25) === 4, 'orders of magnitude');
+const ea = inv.estAreas(), pctN = ea.nuc / ea.cell * 100; ok(pctN > 5 && pctN < 13, 'estimation answer is in the sensible range');
+ok(checkCalc(byId.xb9, 10).ok && !checkCalc(byId.xb9, 10000).ok, 'image size = real size × magnification, units converted');
+ok(/drawLabel\(dctx, anchor/.test(invSrc) && typeof inv.drawLabel === 'function', 'drawing labels use ruled straight lines');
+ok(/Screens resize images/.test(invSrc), 'drawing magnification vs microscope magnification is explained');
+ok(inv.diffusedDist(1, 5) === inv.diffusedDist(3, 5) && inv.changedFrac(1, 5) > inv.changedFrac(3, 5), 'SA:V: same distance diffused, larger proportion in small cube');
+ok(inv.EXCHANGE_SURFACES.length === 5 && ['Digestive', 'Respiratory', 'Botanical'].every(x => inv.EXCHANGE_SURFACES.some(e => e.home.startsWith(x))), 'exchange-surface comparison with cross-expedition allocation');
+
 // ------------------------------------------------------------------------------------------------ Part 2
 section('Browser (headless Chromium, software WebGL)');
 if (!fs.existsSync(path.join(root, 'dist/app.js'))) { console.log('  dist/app.js missing – run npm run build first'); process.exit(1); }
@@ -265,7 +350,7 @@ ok(cc2 === 2, 'cytokinesis produces two cells');
 
 // --- investigations
 section('Investigations');
-for (const id of ['micro', 'osmo', 'microbio', 'sav', 'growth']) {
+for (const id of ['micro', 'osmo', 'microbio', 'sav', 'growth', 'size']) {
   await pg.evaluate((x) => window.__expedition.openInv(x), id);
   await pg.waitForTimeout(400);
   ok(await pg.locator('.modal .inv').count() === 1, `investigation ${id} opens`);
@@ -277,10 +362,23 @@ ok(await pg.evaluate(() => /SIMULATED microscope image/.test(document.querySelec
 await pg.keyboard.press('Escape');
 // a calculation question accepts an equivalent form
 await pg.evaluate(() => window.__expedition.openInv('growth'));
-const q1 = pg.locator('.question').filter({ hasText: 'How many bacteria after 2 hours' });
+const q1 = pg.locator('.question').filter({ hasText: 'One bacterium divides every 20 minutes. Assuming exponential growth' });
 await q1.locator('input').first().fill('6.4 × 10^1');
 await q1.getByRole('button', { name: 'Check' }).click();
 ok(await pg.evaluate(() => !!window.__expedition.store.data.answers.gr_q1?.correct), 'calculation accepts standard form (6.4 × 10^1 = 64)');
+ok(!/Calculate \(Higher Tier\)/.test(await pg.locator('.modal').innerText()), 'growth calculations are no longer headed Higher Tier');
+const qh = pg.locator('.question').filter({ hasText: 'Write your answer to the 500-bacteria question' });
+await qh.locator('input').first().fill('512000'); await qh.getByRole('button', { name: 'Check' }).click();
+ok(/standard form/.test(await qh.locator('.feedback').innerText()) && !(await pg.evaluate(() => window.__expedition.store.data.answers.gr_q2h?.correct)), 'HT item asks for standard form when the value is right');
+await qh.locator('input').first().fill('5.12 × 10^5'); await qh.getByRole('button', { name: 'Check' }).click();
+ok(await pg.evaluate(() => !!window.__expedition.store.data.answers.gr_q2h?.correct), 'HT item accepts standard form');
+await pg.keyboard.press('Escape');
+await pg.evaluate(() => window.__expedition.openInv('microbio'));
+const mbTxt = await pg.locator('.modal').innerText();
+ok(/Total area, including disc/.test(mbTxt) && /Clear area, excluding disc/.test(mbTxt), 'antimicrobial table shows both area conventions');
+await pg.keyboard.press('Escape');
+await pg.evaluate(() => window.__expedition.openInv('size'));
+ok(await pg.locator('.modal .img-label.sim').count() >= 4 && await pg.locator('.modal .sim-thumbs canvas').count() === 4, 'size investigation shows labelled SIMULATED images');
 await pg.keyboard.press('Escape');
 
 // --- journal (10 tabs) and report
@@ -344,6 +442,16 @@ ok(pg.errors.length === 0, 'low quality boots without errors', pg.errors.join(' 
 await pg.context().close();
 pg = await page('?stop=a_in&intro=0', { width: 390, height: 844 }, { isMobile: true, hasTouch: true });
 ok(pg.errors.length === 0, 'small touch screen boots without errors');
+await pg.context().close();
+
+pg = await page('?pathway=foundation&stop=a_in&intro=0');
+ok(await pg.evaluate(() => window.__expedition.store.data.pathway) === 'foundation', '?pathway=foundation selects the Foundation pathway');
+ok(/Foundation/.test(await pg.evaluate(() => document.querySelector('.progress')?.getAttribute('aria-label') || '')), 'progress bar names the pathway');
+await pg.evaluate(() => window.__expedition.openInv('growth'));
+ok(/Foundation and Higher Tier/.test(await pg.locator('.modal').innerText()), 'Foundation pathway sees bacterial calculations as both tiers');
+await pg.keyboard.press('Escape');
+await pg.locator('#btn-journal').click(); await pg.waitForTimeout(200);
+ok(pg.errors.length === 0, 'Foundation pathway runs without errors', pg.errors.join(' | '));
 await pg.context().close();
 
 // --- performance indication (software rendering, so only a rough sanity check)

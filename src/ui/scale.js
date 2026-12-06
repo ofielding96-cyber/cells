@@ -139,7 +139,8 @@ export class ScaleHud {
     const px = best * pxPerUm;
     if (px < 20 || px > 260) { this.barWrap.hidden = true; return; }
     this.barWrap.hidden = false;
-    this.barEl.style.width = px.toFixed(0) + 'px'; this.barLbl.textContent = fmtLen(best) + (env.walk ? '' : ' (at centre of view)');
+    this.barEl.style.width = px.toFixed(0) + 'px'; this.barLbl.textContent = fmtLen(best) + (env.walk ? '' : ' (valid only at the plane in focus)');
+    this.barWrap.title = 'Perspective view: the scale bar is accurate only for objects at the focal plane (the centre of view). Nearer objects look bigger and further objects look smaller.';
     const magnif = (pxPerUm * SCREEN_MM_PER_PX) * 1000; // screen mm per real mm
     this.mag.textContent = env.walk ? '' : `Magnification on this screen ≈ ×${magnif >= 100 ? Math.round(magnif / 10) * 10 : magnif.toPrecision(2)} (depends on screen size)`;
   }

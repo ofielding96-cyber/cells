@@ -30,6 +30,9 @@ Licensed micrographs (for example CC BY or public-domain images) could be added 
 2. Show it with a visible caption: "Genuine light micrograph" or "Genuine electron micrograph (false-coloured)", plus the stain, magnification or scale bar, source, author and licence.
 3. Never apply the calibrated graticule to an image unless its real scale is known.
 4. Record attribution in this file and in the README.
+5. Use the labels already defined in Investigation F (`img-label real`): GENUINE LIGHT MICROGRAPH, GENUINE ELECTRON MICROGRAPH or FALSE-COLOUR ELECTRON MICROGRAPH. Never invent a scale bar: show a scale only when the source states it.
+
+V1.2 status: no image with a licence that could be verified was available. Wikimedia Commons could not be reached from the build environment, and the images supplied with the brief were watermarked or carried no licence information. The gallery was therefore not added.
 
 ## 2. Scale and calibration
 
@@ -184,13 +187,67 @@ The simulated light microscope draws only structures well above its ≈ 0.2 µm 
 
 Mitochondria and ribosomes are never drawn in the light-microscope view. No licensed micrograph gallery was added in 1.1, because no images with a confirmed licence were supplied. §1 explains how to add one.
 
-### Antimicrobial measurements
+### Antimicrobial measurements (revised in V1.2)
 
-The practical distinguishes three measurements:
+The convention used everywhere in the app:
 
-1. **Disc diameter:** 6 mm for every paper disc.
-2. **Zone-of-inhibition diameter:** measured through the disc centre across the whole clear circle, so it includes the disc. With no clear zone, as for the control, it equals 6 mm.
-3. **Area:** πr², with r half the zone diameter. This includes the ≈ 28 mm² under the disc.
+1. **Disc diameter:** 6 mm for every paper disc. The disc is not inhibited growth.
+2. **Total zone diameter (D):** measured through the disc centre across the whole clear circle, **including** the disc.
+3. **Total area, including the disc:** π(D/2)².
+4. **Clear area, excluding the disc:** total area − π × 3² (≈ 28 mm²). This is the area of inhibited growth only.
 
-Comparisons are fair because every disc is the same size. Students are told that some schools subtract the disc area instead, and to state their method.
+The sterile-water control has **no clear zone**: bacteria grow up to the disc, so there is no inhibition and its clear area is 0. (V1.1 described it as a "6 mm zone"; that was corrected.) Every zone question states which area it asks for. `zoneAreas(D)` in `src/ui/investigations.js` implements this and is tested.
 
+Zone size depends on the substance's effectiveness against the strain, its concentration, and how quickly it diffuses through agar. A larger zone on agar does not prove that a substance is a better treatment for patients.
+
+## 9. Version 1.2 curriculum decisions
+
+### Bacterial population calculations
+
+The specification asks **both tiers** to calculate the number of bacteria after a given time from the mean division time (MS 1a, 2a, 2h). Only expressing the answer in standard form is Higher Tier (MS 1b). The method taught is:
+1. convert the times to the same unit;
+2. n = time ÷ mean division time;
+3. N = N₀ × 2ⁿ.
+
+The model assumes exponential growth: enough nutrients, a suitable temperature and no deaths. Log axes and the logistic (limiting-factors) curve are Beyond GCSE enrichment. HT items are marked correct only if the answer is written as A × 10ⁿ with 1 ≤ A < 10 (`isStandardForm`).
+
+### Percentiles
+
+Percentiles use the nearest-rank method: position = p/100 × n, rounded up. The app states this method, because textbooks differ. The data set is fictional and labelled as such. Percentiles are explicitly distinguished from percentage change.
+
+### Rate of water uptake
+
+Rate = change in mass ÷ time (g/h). The mass gained is assumed to be water. The value is a **mean** rate over the whole time; the rate at a moment would need repeated weighings.
+
+### Diffusion, osmosis and active transport
+
+- The specification's diffusion factors are concentration gradient, temperature and membrane surface area. Distance is treated as an exchange-surface feature (a thin membrane).
+- Diffusion occurs in gases and solutions without a membrane. Small molecules such as O₂ and CO₂ cross membranes directly; channel-mediated (facilitated) diffusion is Beyond GCSE.
+- In osmosis, water crosses in both directions and the solute does not. At equal concentrations there is no net movement. Water does not "seek" solute. Water potential is not used.
+- Carrier proteins can be passive or active. The ATP pump is a simplified example. Switching off respiration stops active transport only.
+- SA:V: in the agar-cube model the acid moves the same distance into every cube. Small cubes have a larger proportion of their volume reached; diffusion is not faster.
+
+### Cell cycle
+
+Copying the DNA doubles the DNA but not the chromosome number, which is counted by centromeres. A replicated chromosome is two sister chromatids. The names chromatid and centromere are Beyond GCSE; the phases of mitosis are not required.
+
+### Stem cells
+
+Treatments for diabetes and paralysis are described as potential ("may be able to help"), not established. Bone marrow transplants for some blood diseases are established. In therapeutic cloning the cells "are not rejected" (the specification's wording); the app adds that this greatly reduces the risk of rejection but does not guarantee success. Viral infection is named as a risk.
+
+### Scale bar
+
+In a perspective view, the 3D scale bar is valid only at the plane in focus (the centre of view). Nearer objects appear larger and further objects smaller.
+
+### Size categories (Investigation F)
+
+| Category | Meaning |
+|---|---|
+| Calibrated | Measured on this specimen with a calibrated scale |
+| Typical | A usual size for that kind of cell or structure; real cells vary |
+| Illustrative | A drawing or model simplified for clarity |
+| Enlarged | Shown bigger than true relative size so that it can be seen |
+
+### Resolution demonstration
+
+An illustrative mitochondrion diagram is captured at a chosen pixel resolution and then enlarged with nearest-neighbour scaling. Enlarging adds no detail; only a higher captured resolution separates the folds.

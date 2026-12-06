@@ -16,6 +16,7 @@ import { openInvestigation, openInvestigationMenu } from './ui/investigations.js
 import { openCertificate } from './ui/report.js';
 import { computeProgress, evaluateBadges, checkpointStatus, BADGES, challengeDone, certificateReady } from './core/progress.js';
 import { storageOK } from './core/state.js';
+import { PATHWAYS, PATHWAY_IDS, pathwayOf, HOTSPOT_CLASS, CLS } from './content/curriculum.js';
 import { t, setLang } from './i18n/strings.js';
 
 const ENV_INFO = {
@@ -82,6 +83,7 @@ export class App {
       const p = new URLSearchParams(location.search);
       const m = p.get('mission');
       if (m && EXPEDITIONS[m]) { this.store.data.expedition = m; this.store.save(); this.urlMission = m; }
+      const pw = p.get('pathway'); if (pw && PATHWAYS[pw]) { this.store.data.pathway = pw; this.store.save(); }
       const st = p.get('stop'), i = STOPS.findIndex(x => x.id === st);
       if (i >= 0) { this.urlStop = i; if (p.get('intro') === '0') { this.store.data.introSeen = true; this.urlMission = null; } }
     } catch (e) { /* ignore */ }
@@ -355,7 +357,16 @@ export class App {
     const pr = computeProgress(this.store.data);
     document.getElementById('progress-fill').style.width = pr.pct + '%';
     document.getElementById('progress-pct').textContent = pr.pct + '%';
-    document.querySelector('.progress').setAttribute('aria-valuenow', pr.pct);
+    const bar = document.querySelector('.progress'), pw = pathwayOf(this.store.data);
+    bar.setAttribute('aria-valuenow', pr.pct);
+    bar.title = `${pw.name}: GCSE progress ${pr.pct}%` + (pw.enrichment ? ` · Enrichment explored: ${pr.enrichment.found} of ${pr.enrichment.total} (not part of the GCSE percentage)` : '');
+    bar.setAttribute('aria-label', bar.title);
+  }
+  setPathway(id) {
+    if (!PATHWAYS[id] || this.store.data.pathway === id) return;
+    this.store.data.pathway = id; this.store.save(); this.store.change && this.store.change('pathway');
+    this.renderPanel(); this.updateProgress();
+    toast(`Pathway: ${PATHWAYS[id].name}. ${id === 'foundation' ? 'Higher Tier-only items are now optional.' : id === 'advanced' ? 'Enrichment is tracked separately from your GCSE progress.' : ''}`, 'info', 4500);
   }
 
   // ---------- hotspot card ----------
@@ -375,13 +386,13 @@ export class App {
     } }, t('card.listen'));
     const top = h('div', { class: 'card-top' },
       h('div', {}, h('span', { class: 'tag' }, `Checkpoint ${cp.n}`),
-        def.ext ? h('span', { class: 'tag ext', title: 'Enrichment: some names or detail on this card go beyond the GCSE specification.' }, t('card.ext')) : h('span', { class: 'tag gcse', title: 'Examinable content for AQA GCSE Biology 8461' }, t('card.gcse')),
-        def.ht ? h('span', { class: 'tag ht', title: 'Higher Tier content' }, t('card.ht')) : null),
+        ...cardTags(def)),
       h('button', { class: 'icon-btn', 'aria-label': 'Close information card', onclick: () => this.closeCard() }, '✕'));
     const q = def.q ? { id: def.id + '_q', ao: def.q.ao || (def.q.type === 'short' ? 'AO2' : 'AO1'), ...def.q,
       marks: def.q.marks || (def.q.type === 'short' ? (Number((def.q.prompt.match(/\((\d) marks?\)/) || [])[1]) || Math.min(3, def.q.points.length)) : 1) } : null;
     card.append(...[top, h('h2', { tabindex: '-1', id: 'card-title' }, def.title),
       h('div', { class: 'row' }, listen),
+      objectivesSec(def),
       h('div', { class: 'card-sec' }, h('h4', {}, t('card.what')), h('p', {}, def.text)),
       h('div', { class: 'card-sec sf' }, h('h4', {}, t('card.sf')), h('p', {}, def.sf)),
       h('div', { class: 'card-sec' }, h('h4', {}, t('card.vocab')), h('div', { class: 'vocab' }, def.vocab.map(v => h('span', { tabindex: '0', title: VOCAB[v] || VOCAB[v.toLowerCase()] || '' }, v)))),
@@ -476,6 +487,9 @@ export class App {
       h('optgroup', { label: 'Topic missions' }, MISSIONS.map(id => h('option', { value: id }, `${EXPEDITIONS[id].name} (${EXPEDITIONS[id].time})`))));
     expSel.value = this.expedition().id;
     expSel.addEventListener('change', () => this.setExpedition(expSel.value));
+    const pwSel = h('select', { id: 'set-pathway' }, PATHWAY_IDS.map(id => h('option', { value: id }, PATHWAYS[id].name)));
+    pwSel.value = pathwayOf(this.store.data).id;
+    pwSel.addEventListener('change', () => this.setPathway(pwSel.value));
     const reloadBtn = h('button', { class: 'btn primary', hidden: true, onclick: () => location.reload() }, 'Reload now');
     const qual = h('select', { id: 'set-quality' }, ...[['auto', 'Automatic'], ['high', 'High'], ['low', 'Low (older laptops)']].map(([v, tx]) => h('option', { value: v }, tx)));
     qual.value = s.get('quality');
@@ -483,6 +497,7 @@ export class App {
     const name = h('input', { type: 'text', id: 'set-name', value: this.store.data.name || '', maxlength: 60, placeholder: 'Your name (for the certificate)', class: 'text-in' });
     name.addEventListener('input', () => { this.store.data.name = name.value; this.store.save(); });
     openModal({ title: 'Settings', content: h('div', { class: 'settings-grid' },
+      h('div', { class: 'set-row' }, h('label', { for: 'set-pathway' }, 'Curriculum pathway', h('small', {}, 'Decides which items count towards your GCSE progress. All environments stay open on every pathway.')), pwSel),
       h('div', { class: 'set-row' }, h('label', { for: 'set-exp' }, 'Expedition or mission', h('small', {}, 'Your progress is kept when you switch.')), expSel),
       h('div', { class: 'set-row' }, h('label', { for: 'set-quality' }, 'Graphics quality', h('small', {}, `Currently running: ${this.world.qualityName}. Low reduces particle counts, detail and resolution.`)), h('div', {}, qual, reloadBtn)),
       toggle('reducedMotion', 'Reduced motion', 'Fades instead of flights and zooms.'),
@@ -514,11 +529,16 @@ export class App {
       h('input', { type: 'radio', name: 'exp', value: ex.id, checked: this.expedition().id === ex.id }),
       h('span', {}, h('strong', {}, `${ex.name} `), h('span', { class: 'muted small' }, ex.time), h('br'), h('span', { class: 'small' }, ex.desc)));
     const exSel = h('div', { class: 'exp-choice', role: 'radiogroup', 'aria-label': 'Expedition length' }, LENGTHS.map(id => opt(EXPEDITIONS[id])));
+    const curPw = pathwayOf(this.store.data).id;
+    const pwSel = h('div', { class: 'exp-choice', role: 'radiogroup', 'aria-label': 'Curriculum pathway' }, PATHWAY_IDS.map(id => h('label', { class: 'exp-opt' },
+      h('input', { type: 'radio', name: 'pathway', value: id, checked: curPw === id }),
+      h('span', {}, h('strong', {}, PATHWAYS[id].name), h('br'), h('span', { class: 'small' }, PATHWAYS[id].desc)))));
     const misSel = h('details', { class: 'more', open: EXPEDITIONS[this.expedition().id].kind === 'mission' }, h('summary', {}, 'Or choose a topic mission'),
       h('div', { class: 'exp-choice', role: 'radiogroup', 'aria-label': 'Topic mission' }, MISSIONS.map(id => opt(EXPEDITIONS[id]))));
     const go = (mode) => {
       this.store.data.name = name.value; this.store.data.introSeen = true;
-      this.store.data.expedition = m.el.querySelector('input[name=exp]:checked')?.value || 'core'; this.store.save(); this.applyExpedition(false);
+      this.store.data.expedition = m.el.querySelector('input[name=exp]:checked')?.value || 'core';
+      this.store.data.pathway = m.el.querySelector('input[name=pathway]:checked')?.value || 'higher'; this.store.save(); this.applyExpedition(false);
       m.close(); this.setMode(mode);
       if (!this.inMode(this.nav.stopIndex)) this.travelTo(this.modeStops()[0]);
       this.renderPanel(); this.renderNavbar(); this.updateProgress();
@@ -534,7 +554,8 @@ export class App {
         h('li', {}, 'Complete field tasks in the 3D scene and the three required practicals: microscopy, osmosis and microbiology (all virtual).'),
         h('li', {}, 'Record everything in your field journal, practise exam questions and earn badges for understanding.')),
       name,
-      h('h3', { style: { margin: '14px 0 6px' } }, 'Choose your expedition'), exSel, misSel,
+      h('h3', { style: { margin: '14px 0 6px' } }, 'Choose your pathway'), pwSel,
+      h('h3', { style: { margin: '14px 0 6px' } }, 'Choose your expedition length'), exSel, misSel,
       h('div', { class: 'intro-modes' },
         h('button', { class: 'mode-card', onclick: () => go('guided') }, h('strong', {}, 'Guided route →'), 'Travel between locations with Next and Previous. Look around and investigate at each one. Recommended first.'),
         h('button', { class: 'mode-card', onclick: () => go('free') }, h('strong', {}, 'Free exploration →'), 'Walk around the lab and fly inside cells with the keyboard and mouse.')),
@@ -601,4 +622,23 @@ export class App {
       }
     }
   }
+}
+
+/** classification tags for a hotspot card: GCSE content is never hidden behind an "enrichment" label */
+function cardTags(def) {
+  const c = HOTSPOT_CLASS[def.id]; if (!c) return [];
+  const set = new Set(c.obj.map(o => o[0]));
+  const gcse = set.has('core') || set.has('ht');
+  return [
+    gcse ? h('span', { class: 'tag gcse', title: 'Contains examinable content for AQA GCSE Biology 8461' }, t('card.gcse')) : h('span', { class: 'tag ext', title: 'Optional: this card has no compulsory GCSE content for this section' }, 'Optional'),
+    set.has('ht') ? h('span', { class: 'tag ht', title: 'Higher Tier only' }, t('card.ht')) : null,
+    c.bio ? h('span', { class: 'tag bio', title: 'Separate Biology only (not in Combined Science); examined at both tiers' }, 'Biology only') : null,
+    set.has('beyond') ? h('span', { class: 'tag ext', title: 'Some names or detail on this card go beyond the GCSE specification' }, t('card.ext')) : null,
+    h('span', { class: 'tag', title: 'AQA 8461 specification reference' }, `Spec ${c.spec}`)].filter(Boolean);
+}
+/** what this card asks you to know, each objective with its curriculum class */
+function objectivesSec(def) {
+  const c = HOTSPOT_CLASS[def.id]; if (!c) return null;
+  return h('div', { class: 'card-sec objectives' }, h('h4', {}, 'What you need to know'),
+    h('ul', { class: 'obj-list' }, c.obj.map(([k, txt]) => h('li', { class: 'obj-' + k }, h('span', { class: 'tag obj-tag ' + k, title: CLS[k].desc }, CLS[k].short), ' ', txt))));
 }

@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
 
 function freshProgress() {
   return {
-    version: 1, name: '', expedition: 'core', created: new Date().toISOString(),
+    version: 1, name: '', expedition: 'core', pathway: 'higher', created: new Date().toISOString(),
     visited: {}, unlocked: { 0: true }, hotspots: {}, answers: {}, fieldTasks: {},
     observations: {}, predictions: {}, investigations: {}, badges: {}, drawings: {}, comparisons: {}, flags: {},
     lastStop: 0, introSeen: false

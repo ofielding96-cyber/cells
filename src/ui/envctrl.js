@@ -105,11 +105,11 @@ export class EnvControls {
       if (sim.mode === 'active') {
         const atpNote = h('p', { class: 'small muted atp-note', hidden: sim.respiration }, 'Simplification: with respiration off, no new ATP is made, so pumping stops once the ATP already in the model is used up. A real cell would also stop actively transporting without respiration, but it holds only a small store of ATP, and in a living cell other processes would fail too.');
         area.append(this.check('Respiration (mitochondrion supplies ATP)', sim.respiration, (v) => { sim.respiration = v; atpNote.hidden = v; }),
-          h('p', { class: 'small muted' }, 'Carrier proteins pump mineral ions INTO the cell, against the concentration gradient, using energy from respiration.'), atpNote);
+          h('p', { class: 'small muted' }, 'Carrier proteins pump mineral ions INTO the cell, against the concentration gradient, using energy from respiration. Switching respiration off stops active transport only – diffusion and osmosis carry on, because they need no energy from respiration.'), atpNote);
       }
       area.append(h('p', { class: 'small legend' },
         h('b', { style: { color: '#a08cff' } }, 'Violet = channel protein'), ' (passive: a pore; no energy needed). ',
-        h('b', { style: { color: '#f0a050' } }, 'Orange = carrier protein / pump'), ' (active transport: uses ATP, pink, to move particles against the gradient). ',
+        h('b', { style: { color: '#f0a050' } }, 'Orange = carrier protein'), ' (shown here as a pump for active transport, using ATP, pink, to move particles against the gradient – a simplified example: some carrier proteins work passively). Not all diffusion needs a protein: oxygen and carbon dioxide cross the membrane directly. ',
         sim.mode === 'active' ? 'The pumps are working now.' : `This is PASSIVE ${sim.mode}: net movement is down the gradient and the pumps are idle.`, ' ',
         h('span', { style: { color: '#5fd0c8' } }, 'Teal heads'), ' and ', h('span', { style: { color: '#d8c896' } }, 'pale tails'), ' = phospholipids (Beyond GCSE).'));
       area.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => env.reset() }, '↺ Restart')));
