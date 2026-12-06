@@ -31,7 +31,7 @@ The other folders (`src/`, `tests/`, `docs/`, `scripts/`) are harmless to publis
    ```
 
    ```bash
-   git commit -m "Cellular Expedition v1.0.0"
+   git commit -m "Cellular Expedition v1.1.0"
    ```
 
    ```bash

@@ -62,9 +62,9 @@ Typical sizes used in the compare tool are given in the next table. The compare 
 
 ## 3. Biological modelling choices
 
-- **Animal cell:** irregular outline. Nucleus with nucleolus and nuclear pores. Free and attached ribosomes. Mitochondria with cristae, which are visible through a cut-away and labelled Beyond GCSE. ER and Golgi are Beyond GCSE and can be hidden. The cytoplasm is semi-transparent so that structures can be seen; real cytoplasm is crowded.
-- **Plant (leaf palisade) cell:** cellulose wall, membrane pressed against the wall when turgid, a large permanent vacuole, chloroplasts at the edge, and the nucleus pushed to one side. The turgor control moves between turgid, flaccid and plasmolysed. In the plasmolysed state the membrane pulls away from the wall and the wall itself stays rigid.
-- **Bacterium (rod):** cell wall, membrane, cytoplasm, a single circular main DNA loop (not in a nucleus), plasmids, small ribosomes, and no mitochondria or chloroplasts. The capsule, flagellum and pili are optional and can be toggled, because not all bacteria have them.
+- **Animal cell:** irregular outline. Nucleus with nucleolus, nuclear pores and chromatin drawn as an irregular network (with denser heterochromatin patches), not as separate chromosomes. Free and attached ribosomes. Mitochondria with a smooth outer membrane and a folded inner membrane (cristae), shown in a cut-away and labelled Beyond GCSE. An optional cut-away slice removes the front of the cell. ER and Golgi are Beyond GCSE and can be hidden. The cytoplasm is semi-transparent so that structures can be seen; real cytoplasm is crowded.
+- **Plant (leaf palisade) cell:** cellulose wall, membrane pressed against the wall when turgid, a large permanent vacuole, chloroplasts at the edge, and the nucleus pushed to one side. Every organelle lies in the thin layer of cytoplasm between the membrane and the vacuole; see §8. The turgor control moves between turgid, flaccid and plasmolysed. In the plasmolysed state the membrane pulls away from the wall and the wall itself stays rigid.
+- **Bacterium (rod):** cell wall, membrane, cytoplasm, a single circular main DNA loop (not in a nucleus, folded and supercoiled), plasmids in a contrasting colour, small ribosomes, and no mitochondria or chloroplasts. The capsule, flagellum and pili are optional and can be toggled, because not all bacteria have them.
 - **Specialised cells:**
   - sperm: acrosome, haploid nucleus, mitochondria wrapped round the midpiece, tail;
   - nerve: dendrites, a long axon (far shorter than a real axon, which can be about 1 m), branched endings;
@@ -117,3 +117,80 @@ Content was written against the AQA 8461 specification wording and checked for c
 - "diffusion stops at equilibrium" (particles keep crossing both ways with no net change).
 
 The app has **not** yet been reviewed by an external subject expert. A teacher should check it before relying on it.
+
+## 8. Version 1.1 visual refinement: geometry rules
+
+Version 1.1 refined the 3D models without changing the content or the assessments. These are the rules the models now follow.
+
+### Plant cell compartments (checked mathematically)
+
+- The cell is built from three nested rounded boxes: the wall, the membrane and the vacuole (its membrane, the tonoplast, is named only as Beyond GCSE). The space between the membrane and the vacuole is the cytoplasm layer.
+- Every chloroplast, mitochondrion and ribosome, and the nucleus, is placed so that it lies **inside the membrane and outside the vacuole** in all three turgor states (turgid, flaccid, plasmolysed). When the state changes, each point keeps its depth within the cytoplasm layer.
+- Cell-sap particles are only inside the vacuole.
+- The nucleus sits against the membrane at the side of the cell and bulges slightly into the vacuole, as in real palisade cells.
+- `checkCompartments()` tests this using signed distance functions, and the automated tests run it in every state.
+- **Proportion:** the vacuole fills about 56% of the cell volume. In many mature plant cells it is 80–90%. The cytoplasm layer was deliberately drawn thicker than real so that chloroplasts (≈ 3–10 µm) fit in it at a visible size. This is stated as a simplification in LIMITATIONS.
+- The cut-away slice shows wall, membrane, cytoplasm and vacuole as separate rings, with a legend in the controls panel.
+
+### Organelles
+
+- **Mitochondrion:** a smooth outer membrane and a separate inner membrane, folded into continuous cristae (one swept surface, not separate plates). The rims of both membranes are visible at the cut face.
+- **Chloroplast:** a double-membrane envelope around the stroma; grana are stacks of separate thylakoid discs, joined by thin stroma lamellae; starch grains are optional. The inspector and the close-up stop show it cut open. The tests check that each chloroplast has at least 5 grana and at least 3 discs per granum.
+
+### Leaf section (reusable module `src/world/leaf.js`)
+
+- Calibrated at 1 unit = 2 µm. The leaf is ≈ 118 µm thick, typical of a thin dicot leaf.
+- Layers, from the top:
+  - waxy cuticle;
+  - upper epidermis: flattened, transparent cells with no chloroplasts;
+  - palisade mesophyll: columns ≈ 13 µm wide and 42 µm tall, closely packed, with many chloroplasts;
+  - spongy mesophyll: irregular, loosely packed cells with large air spaces;
+  - lower epidermis, with stomata: each is a pore between two guard cells, which contain chloroplasts and open into an air space;
+  - thin lower cuticle, with the pores left open.
+- The front face is cut, so the nearest cells are seen in section.
+- `check()` verifies that every chloroplast is inside a mesophyll or guard cell and that none is in an epidermis cell.
+- Stomata and guard cells are AQA 4.2 (plant organs) content. They appear here only as context, so they do not get their own hotspot.
+
+### Bacterium
+
+- The main chromosome is one closed loop, folded into large loops and supercoiled. It is golden.
+- Plasmids are much smaller separate rings, in teal, away from the chromosome.
+- Ribosomes are near true relative size, darker, and fewer, and none are placed right in front of the inside viewpoint.
+- Colony rods lie on the agar with slight tilts.
+
+### Membrane
+
+| Part | Colour | Notes |
+|---|---|---|
+| Phospholipid heads | Teal | Beyond GCSE detail |
+| Phospholipid tails | Pale, thicker than before | Beyond GCSE detail |
+| Channel proteins | Violet | Passive: a pore, no energy needed |
+| Carrier proteins (pumps) | Orange | Active: use ATP, shown in pink |
+| Water | Blue | |
+| Sugar | White | Changed from orange so it is not confused with carriers |
+| Mineral ions | Yellow | |
+
+- Both kinds of protein span the bilayer and stand proud of both faces. Both are present in every mode, as in a real membrane; only the pumps work in active-transport mode.
+- When respiration is switched off, a note explains the simplification: pumping stops once the ATP in the model is used up.
+
+### Microscopy resolution
+
+The simulated light microscope draws only structures well above its ≈ 0.2 µm resolution limit:
+
+- cell outlines and walls;
+- nuclei;
+- chloroplasts;
+- condensed chromosomes.
+
+Mitochondria and ribosomes are never drawn in the light-microscope view. No licensed micrograph gallery was added in 1.1, because no images with a confirmed licence were supplied. §1 explains how to add one.
+
+### Antimicrobial measurements
+
+The practical distinguishes three measurements:
+
+1. **Disc diameter:** 6 mm for every paper disc.
+2. **Zone-of-inhibition diameter:** measured through the disc centre across the whole clear circle, so it includes the disc. With no clear zone, as for the control, it equals 6 mm.
+3. **Area:** πr², with r half the zone diameter. This includes the ≈ 28 mm² under the disc.
+
+Comparisons are fair because every disc is the same size. Students are told that some schools subtract the disc area instead, and to state their method.
+

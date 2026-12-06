@@ -37,7 +37,7 @@ A full run takes about 5–9 minutes with software rendering.
 
 ## Latest result
 
-**786 passed, 0 failed.** This was on the final build in the development container (headless Chromium, SwiftShader).
+**805 passed, 0 failed** (version 1.1.0). This was on the final build in the development container (headless Chromium, SwiftShader). Version 1.0.0 had 786 checks; 1.1.0 added 19 scientific-geometry checks.
 
 ## What is checked
 
@@ -52,6 +52,7 @@ A full run takes about 5–9 minutes with software rendering.
 | Scale system | The scale HUD is present. A calibrated view shows a scale bar; an illustrative view shows none and is labelled. Changes are announced (aria-live). A scale step travels to the organelle level. The compare tool opens and its equal-size mode is labelled not to scale. The specimen inspector opens. |
 | Field tasks | Structures are pickable. The animal-cell identification task completes from scene picks, then shows its follow-up question. The turgor task completes from the environment controls. |
 | Membrane simulator | Osmosis: in a concentrated outside solution, water leaves the cell and the membrane moves inwards within 30 s. Diffusion, active transport and the "equal" and "dilute" cases were checked with separate scripts during development, not in `npm test`. |
+| Scientific geometry (1.1) | The plant cell passes `checkCompartments()` in the turgid, flaccid and plasmolysed states. This means every organelle is inside the membrane and outside the vacuole, cell sap is only in the vacuole, and the nucleus is placed correctly. The plant and animal cut-aways switch on and off. Each chloroplast has at least 5 grana made of separate discs. In the leaf section, every chloroplast is inside a mesophyll or guard cell, none is in the epidermis, and stomata and spongy mesophyll are present. No bacterial ribosome is directly in front of the inside viewpoint, and plasmids are a different colour from the chromosome. The membrane panel shows no `null`, `undefined` or `NaN`, and names channel and carrier proteins in all three modes. |
 | Cell cycle | Jumping to mitosis shows doubled DNA with the chromosome number unchanged. Cytokinesis produces two cells. |
 | Investigations | All five open. Microscopy is labelled as simulated and the microscope view carries a SIMULATED label. A calculation accepts standard form (6.4 × 10^1 = 64). |
 | Journal, exam and report | There are 10 journal tabs and each renders without errors. 6-mark questions are present in exam practice and are self-assessed (no keyword marking). Report export is available. |
@@ -59,7 +60,9 @@ A full run takes about 5–9 minutes with software rendering.
 | Accessibility | Every visible button has an accessible name. The high contrast and reduced motion settings apply. The vocabulary list shows syllables and word parts. There are no console errors in the walkthrough. |
 | URL parameters | `?mission=microscopy`, `?quality=low`, `?stop=…&intro=0`, and a small touch-screen viewport (390×844). |
 
-Screenshots were also taken throughout development and inspected manually, covering every environment, investigation, the journal and the report.
+Screenshots were also taken throughout development and inspected manually, covering every environment, investigation, the journal and the report. For 1.1, before and after screenshots of 11 views are in `docs/screenshots/before/` and `docs/screenshots/after/` (1440×900, high quality, software rendering).
+
+The plant compartment and leaf checks were also run separately at `?quality=high` and `?quality=low`, with zero violations at both. `npm test` runs at the automatic quality setting.
 
 ## What has NOT been tested
 

@@ -1,5 +1,85 @@
 # Changelog
 
+## 1.1.0 – 2026-12-06: scientific visual refinement
+
+A refinement release. No content, assessment, investigation, journal, progress, achievement, accessibility or mission-link behaviour was removed or redesigned. Before and after screenshots of 11 views are in `docs/screenshots/`.
+
+### Lighting and clarity
+
+- Less murk: lighter fog in the animal cell, bacterium and leaf views.
+- Cytoplasm particles fade out near the camera, so they no longer block the foreground.
+- Shared clipping plane for cut-away views.
+
+### Animal cell
+
+- Mitochondria have a smooth outer membrane and a continuous folded inner membrane (cristae), with both membrane rims visible at the cut face. The close-up mitochondrion is shown cut open.
+- Chromatin is an irregular network with denser patches, not tangled rods.
+- Less cytoskeleton clutter.
+- Ribosomes are kept out of the camera's path at the viewpoints.
+- New optional cut-away view.
+
+### Plant cell (rebuilt in `src/world/envs/plantcell.js`)
+
+- A clear, large permanent vacuole with a visible boundary. The tonoplast is named as Beyond GCSE.
+- Cell sap is only inside the vacuole.
+- Every chloroplast, mitochondrion and ribosome, and the nucleus, sits in the cytoplasm layer between the membrane and the vacuole, in the turgid, flaccid and plasmolysed states.
+  - This is checked mathematically by `checkCompartments()`.
+  - The nucleus sits at the side of the cell, against the membrane.
+- Cut-away slice view with a colour legend. It is on by default at the cut-away stop.
+
+### Chloroplast
+
+Double-membrane envelope, stroma, and many grana made of separate thylakoid discs joined by stroma lamellae. It is no longer drawn as solid cylinders, and the inspector shows it cut open.
+
+### Leaf tissue (new reusable module `src/world/leaf.js`)
+
+- A calibrated transverse section, cut open at the front, with all layers:
+  - waxy cuticle;
+  - upper epidermis without chloroplasts;
+  - elongated, closely packed palisade cells;
+  - irregular spongy mesophyll with air spaces;
+  - lower epidermis with stomata and guard cells.
+- Every chloroplast is inside a cell, checked by `check()`.
+
+### Bacterium
+
+- The main chromosome is supercoiled and golden. Plasmids are smaller teal rings, clearly distinct from it.
+- Ribosomes are fewer and darker, and none sit in front of the inside viewpoint.
+- New inside viewpoint near one pole of the cell.
+- Colony rods have varied tilts.
+- Optional structures and their caveats are unchanged.
+
+### Membrane transport
+
+- Phospholipids have thicker tails.
+- Channel proteins are violet and carrier proteins (pumps) are orange. Both span the bilayer and stand proud of it, and both are present in every mode.
+- Sugar is now drawn white, so it is not confused with the carriers.
+- A legend separates passive from active transport.
+- A note explains the ATP simplification when respiration is switched off.
+- Fixed: the statistics panel printed "null" in the diffusion and active-transport modes.
+- The pumps now move with the membrane during osmosis.
+
+### Science quality assurance
+
+- The antimicrobial practical now distinguishes disc diameter, zone-of-inhibition diameter and area.
+- Microscope view: documented that only structures above the light-microscope resolution limit are drawn.
+- Fixed a wrong comment about the graticule span.
+- Hotspot texts updated to match the new colours and structures. There are still 60 hotspots.
+- No micrograph gallery was added, because no images with a confirmed licence were available.
+
+### Tests
+
+19 new scientific-geometry checks covering:
+
+- plant compartments in every state;
+- both cut-aways;
+- chloroplast grana;
+- the leaf chloroplast placement;
+- the bacterial ribosomes and plasmid colour;
+- the membrane panel text.
+
+`npm test`: **805 passed, 0 failed** (headless Chromium, software WebGL).
+
 ## 1.0.0 – 2026-12-04
 
 First release of **Cellular Expedition: Beyond the Microscope**, the third app in the expedition series. It is a standalone app built on the Digestive Expedition engine; the Bloodstream and Digestive apps are unchanged.

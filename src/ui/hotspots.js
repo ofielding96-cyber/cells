@@ -28,7 +28,7 @@ export class HotspotLayer {
     HOTSPOTS.filter(d => ENV_OF[d.stop] === env.id).forEach(def => {
       const a = env.anchors[def.anchor];
       if (!a) { console.warn('Missing anchor', def.id, def.anchor); return; }
-      const pos = a.clone();
+      const pos = a; // live reference: environments may move an anchor (e.g. the plant membrane during plasmolysis)
       const label = h('span', { class: 'hs-label' }, h('span', { class: 'hs-state', 'aria-hidden': 'true' }), def.title);
       const btn = h('button', { class: 'hs', type: 'button', 'aria-label': `Investigate: ${def.title}`, title: def.title }, h('span', { class: 'hs-dot', 'aria-hidden': 'true' }), label);
       btn.addEventListener('click', (e) => { e.stopPropagation(); this.onOpen(def); });
@@ -83,7 +83,7 @@ export class HotspotLayer {
       it.spr.material.color.setHex(found ? 0x8fb8d8 : 0x6ff3e0);
       const sc = env.walk ? 0.12 : range / 60;
       it.spr.scale.setScalar(((found ? 0.4 : 0.65) + Math.sin(time * 3 + it.phase) * 0.08) * sc);
-      it.spr.visible = inScope;
+      it.spr.visible = inScope; it.spr.position.copy(it.pos);
       const dist = it.pos.distanceTo(cam.position);
       let vis = inScope && dist < range && _v.copy(it.pos).sub(cam.position).dot(_w) > 0;
       if (vis && (idx + this.frame) % 10 === 0) it.los = !this.occluded(it, env, dist);

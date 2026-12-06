@@ -63,7 +63,8 @@ export class EnvControls {
     body.append(
       this.seg('Outside solution', [[1, 'Pure water'], [0.5, 'Equal'], [0, 'Concentrated sugar']], env.params.turgor, (v) => env.set('turgor', v)),
       h('p', { class: 'small muted' }, 'Water moves by osmosis. Watch the vacuole and where the membrane sits against the cell wall.'),
-      this.check('Cut-away view', env.params.cutaway, (v) => env.set('cutaway', v)));
+      this.check('Cut-away view (a slice through the cell)', env.params.cutaway, (v) => env.set('cutaway', v)),
+      h('p', { class: 'small muted' }, 'In the slice: thick green-yellow ring = cellulose cell wall · orange line = cell membrane · pale band = cytoplasm, where the chloroplasts, mitochondria, ribosomes and nucleus are · blue outline = edge of the permanent vacuole (its membrane, the tonoplast, is Beyond GCSE) · inside = cell sap.'));
     const st = h('p', { class: 'small', role: 'status', 'aria-live': 'polite' });
     body.append(st);
     let last = null;
@@ -85,7 +86,8 @@ export class EnvControls {
       this.check('Build the cell one structure at a time', false, (v) => { built = v ? [] : null; buildBox.hidden = !v; buildBox.querySelectorAll('input').forEach(c => { c.checked = false; }); sync(); }), buildBox,
       this.slider('Number of mitochondria', 4, 30, 1, env.params.mitoCount, v => String(v), (v) => env.set('mitoCount', v)),
       h('p', { class: 'small muted' }, 'Cells that need a lot of energy (e.g. muscle cells, sperm) have many mitochondria.'),
-      this.check('Show ER and Golgi (beyond GCSE)', this.app.settings.get('showEnrichment'), (v) => this.app.settings.set('showEnrichment', v)));
+      this.check('Show ER and Golgi (beyond GCSE)', this.app.settings.get('showEnrichment'), (v) => this.app.settings.set('showEnrichment', v)),
+      this.check('Cut-away view (remove the front of the cell)', !!env.params.cutaway, (v) => env.set('cutaway', v)));
   }
   transport(env, body) {
     const sim = env.sim;
@@ -100,8 +102,16 @@ export class EnvControls {
         this.slider('Diffusion distance (exchange surface thickness)', 1, 6, 0.5, sim.distance, v => `${v} units`, (v) => env.setSim('distance', v)));
       if (sim.mode === 'osmosis') area.append(this.seg('Outside solution', [['dilute', 'Dilute'], ['equal', 'Equal'], ['concentrated', 'Concentrated']], sim.external, (v) => env.setSim('external', v)),
         h('p', { class: 'small muted' }, 'Sugar molecules are too large to pass through this partially permeable membrane. Water molecules can.'));
-      if (sim.mode === 'active') area.append(this.check('Respiration (mitochondrion supplies ATP)', sim.respiration, (v) => { sim.respiration = v; }),
-        h('p', { class: 'small muted' }, 'Carrier proteins pump mineral ions INTO the cell, against the concentration gradient, using energy from respiration.'));
+      if (sim.mode === 'active') {
+        const atpNote = h('p', { class: 'small muted atp-note', hidden: sim.respiration }, 'Simplification: with respiration off, no new ATP is made, so pumping stops once the ATP already in the model is used up. A real cell would also stop actively transporting without respiration, but it holds only a small store of ATP, and in a living cell other processes would fail too.');
+        area.append(this.check('Respiration (mitochondrion supplies ATP)', sim.respiration, (v) => { sim.respiration = v; atpNote.hidden = v; }),
+          h('p', { class: 'small muted' }, 'Carrier proteins pump mineral ions INTO the cell, against the concentration gradient, using energy from respiration.'), atpNote);
+      }
+      area.append(h('p', { class: 'small legend' },
+        h('b', { style: { color: '#a08cff' } }, 'Violet = channel protein'), ' (passive: a pore; no energy needed). ',
+        h('b', { style: { color: '#f0a050' } }, 'Orange = carrier protein / pump'), ' (active transport: uses ATP, pink, to move particles against the gradient). ',
+        sim.mode === 'active' ? 'The pumps are working now.' : `This is PASSIVE ${sim.mode}: net movement is down the gradient and the pumps are idle.`, ' ',
+        h('span', { style: { color: '#5fd0c8' } }, 'Teal heads'), ' and ', h('span', { style: { color: '#d8c896' } }, 'pale tails'), ' = phospholipids (Beyond GCSE).'));
       area.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => env.reset() }, '↺ Restart')));
     };
     rebuild();
@@ -115,10 +125,10 @@ export class EnvControls {
       const s = sim.stats, nm = { o2: 'Oxygen', water: 'Water', ion: 'Mineral ions' }[s.type] || 'Particles';
       const net = s.down - s.up;
       stats.innerHTML = '';
-      stats.append(h('div', {}, `${nm}: outside ${s.out} · inside ${s.inn}`),
+      stats.append(...[h('div', {}, `${nm}: outside ${s.out} · inside ${s.inn}`),
         h('div', {}, sim.mode === 'active' ? `Ions pumped in: ${s.down} · ATP used: ${s.energy}` : `Crossed in ${s.down} · out ${s.up} · net movement ${net === 0 ? 'none yet' : (net > 0 ? 'IN ' : 'OUT ') + Math.abs(net)}`),
         sim.mode === 'osmosis' ? h('div', {}, `Sugar: outside ${s.sugarOut ?? '–'} · inside ${s.sugarIn ?? '–'} (cannot cross)`) : null,
-        h('div', {}, `Model time ${Math.round(sim.t || 0)} s`));
+        h('div', {}, `Model time ${Math.round(sim.t || 0)} s`)].filter(Boolean)); // (append(null) would print "null")
       const f = s.flux, mx = Math.max(4, ...f.map(Math.abs));
       spark.innerHTML = `<svg viewBox="0 0 160 40" role="img" aria-label="Net flux per second, most recent ${f.length} seconds"><line x1="0" y1="20" x2="160" y2="20" class="zero"/>${f.map((v, i) => `<rect x="${i * 4}" y="${v >= 0 ? 20 - v / mx * 18 : 20}" width="3" height="${Math.abs(v) / mx * 18}" class="${v >= 0 ? 'pos' : 'neg'}"/>`).join('')}</svg><span class="small muted">Net flux (per second)</span>`;
     };

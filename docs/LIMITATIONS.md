@@ -5,12 +5,15 @@
 - **No testing on real hardware or in a classroom.** All automated testing ran in headless Chromium with software WebGL (SwiftShader) in a cloud container. Performance on real school laptops, Chromebooks, iPads and interactive whiteboards has **not** been measured. See [TESTING.md](TESTING.md).
 - **No external expert review.** The science was written against the AQA specification, but a subject specialist has not reviewed it.
 - **No student or teacher trials.** Timings for Express, Core and Full are estimates.
-- **No genuine micrographs.** All microscope views are simulated. See SCIENCE_NOTES §1 for how licensed images could be added.
+- **No genuine micrographs.** All microscope views are simulated. Version 1.1 did not add a micrograph gallery, because no images with a confirmed licence were available. See SCIENCE_NOTES §1 for how licensed images could be added.
 - **English only.** UI strings are gathered in `src/i18n/strings.js`, but no translations are supplied. Much of the content text in `src/content/` is not yet keyed for translation.
 - **Screen-reader testing** has been automated (ARIA roles, labels, live regions, keyboard paths). It has not been tested with NVDA, JAWS, VoiceOver or TalkBack.
 
 ## Scientific simplifications
 
+- The plant cell's vacuole fills about 56% of the cell, less than the 80–90% typical of many mature plant cells. The cytoplasm layer is drawn thicker so that chloroplasts fit at a visible size. See SCIENCE_NOTES §8.
+- The leaf section is a small block (≈ 240 × 44 µm in area) with simplified cell shapes. Veins (xylem and phloem in the leaf) are not shown, and guard-cell wall thickening is not modelled.
+- In the bacterium, the supercoiled chromosome is drawn far thicker and much shorter than real DNA (a real *E. coli* chromosome is about 1.6 mm long when stretched out).
 - 3D models are illustrative. The number of organelles and ribosomes is far lower than in real cells, the cytoplasm is shown semi-transparent and uncrowded, and colours are conventional rather than real.
 - Within a calibrated environment, some structures are deliberately enlarged or shortened so they can be seen: ribosomes enlarged, flagella and axons shortened. Each such change is stated in the scale panel.
 - The specimen gallery, membrane, cell cycle and stem cell environments are not calibrated. No scale bar is shown there, by design.
@@ -28,7 +31,7 @@
 
 - Progress is stored in `localStorage` for one browser on one device. Clearing site data, private browsing or a different device means progress is lost. Export the HTML report to keep a record.
 - WebGL is required. If WebGL is unavailable or the context is lost, a recovery message is shown.
-- The `dist/app.js` bundle is about 960 kB minified (about 290 kB gzipped). There is no service worker, so "offline" means the page keeps working after loading. It cannot be opened for the first time without a connection.
+- The `dist/app.js` bundle is about 1.0 MB minified (about 295 kB gzipped). There is no service worker, so "offline" means the page keeps working after loading. It cannot be opened for the first time without a connection.
 - Pointer lock (mouse-look) is optional. Some managed school browsers block it; drag-to-look always works.
 - Speech narration uses the browser's built-in speech synthesis. The available voices vary by device, and narration may be silent where none is installed.
 - Auto quality uses simple device checks (cores, mobile, software renderer). It does not adapt to the frame rate during use. Use `?quality=low` on slow machines.

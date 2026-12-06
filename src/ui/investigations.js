@@ -92,6 +92,10 @@ function makeSlide(spec, seed) {
   return cells;
 }
 
+// Resolution: a light microscope resolves ≈ 0.2 µm at best. Only structures well above this are drawn: cell outlines
+// and walls, nuclei, chloroplasts (≈ 3–10 µm) and condensed chromosomes. Mitochondria (≈ 0.5–1 µm wide, barely
+// resolvable and invisible without special stains), ribosomes (≈ 20–30 nm) and membranes' internal structure are
+// deliberately NOT drawn: they need an electron microscope.
 function drawView(cv, { spec, cells, obj, focus, light, graticule, offset }) {
   const out = cv.getContext('2d'), W = cv.width, H = cv.height, R = W / 2;
   const S = SPECIMENS[spec], fov = OBJECTIVES.find(o => o.id === obj).fov, pxPerUm = W / fov;
@@ -134,7 +138,7 @@ function drawView(cv, { spec, cells, obj, focus, light, graticule, offset }) {
   drawOverlay(out, W, H, R, graticule);
 }
 function drawOverlay(ctx, W, H, R, graticule) {
-  // eyepiece graticule: 100 divisions across 40 % of the field of view (fixed in the eyepiece)
+  // eyepiece graticule: 100 divisions across 80 % of the field-of-view diameter (fixed in the eyepiece)
   if (graticule) {
     ctx.save(); ctx.strokeStyle = 'rgba(10,20,30,0.9)'; ctx.fillStyle = 'rgba(10,20,30,0.9)'; ctx.lineWidth = 1;
     const len = W * 0.8, x0 = (W - len) / 2, y0 = H * 0.5 + 6;
@@ -440,14 +444,19 @@ function invMicrobio(app) {
     });
     rows.append(h('tr', {}, h('th', { scope: 'row' }, `${z.id}: ${z.name}`), h('td', {}, din), area, fb));
   });
-  const table = h('table', { class: 'data' }, h('caption', {}, 'Your measurements (the area is calculated once your diameter is accurate to ± 1.5 mm). The paper disc itself is 6 mm across.'),
+  const table = h('table', { class: 'data' }, h('caption', {}, 'Your measurements (the area is calculated once your diameter is accurate to ± 1.5 mm).'),
     h('thead', {}, h('tr', {}, h('th', {}, 'Disc'), h('th', {}, 'Zone diameter / mm'), h('th', {}, 'Area = πr²'), h('th', {}, ''))), rows);
   const zC = zones.find(z => z.id === 'C').dd;
   const body = h('div', { class: 'inv' },
     h('p', { class: 'muted small' }, 'Required practical 4.1.1.6: investigate the effect of antiseptics or antibiotics on bacterial growth using agar plates and measuring zones of inhibition. ', h('strong', {}, 'This practical is entirely virtual. '), 'The plates show a fictional, harmless strain. Never culture bacteria outside a properly supervised school laboratory.'),
     predictionBox(app, 'microbio', 'Predict which disc will have the largest clear zone, and what you expect around the control disc.'),
     step(1, 'Aseptic technique', renderQuestion(aseptic, store, { compact: true }), renderQuestion(why, store, { compact: true })),
-    step(2, 'Measure the zones of inhibition', h('p', { class: 'small' }, 'After incubation, bacteria have grown as an even, cloudy “lawn” except where a substance killed them or stopped their growth: the clear zones. Use the ruler to measure the diameter of each clear zone.'), zoom, table),
+    step(2, 'Measure the zones of inhibition', h('p', { class: 'small' }, 'After incubation, bacteria have grown as an even, cloudy “lawn” except where a substance killed them or stopped their growth: the clear zones. Use the ruler to measure the diameter of each clear zone.'), zoom,
+      h('p', { class: 'small note' }, h('strong', {}, 'Three different measurements – do not mix them up: '),
+        '(1) the ', h('em', {}, 'disc diameter'), ' is the paper disc itself, 6 mm for every disc; ',
+        '(2) the ', h('em', {}, 'zone of inhibition diameter'), ' is measured across the whole clear circle, through the centre of the disc, so it includes the disc (if there is no clear zone, as for the control, it equals the disc diameter, 6 mm); ',
+        '(3) the ', h('em', {}, 'area'), ' = πr², where r is HALF the zone diameter. This is the area of the whole clear circle, including the ≈ 28 mm² under the disc. Because every disc is the same size, comparing these areas is fair. Some schools subtract the disc area to give the area of inhibited lawn only: say which method you used.'),
+      table),
     step(3, 'Calculate and compare', renderQuestion({ id: 'mb_area_C', type: 'calc', ao: 'AO2', marks: 2, cmd: 'Calculate', prompt: `The zone around disc C has a diameter of ${zC} mm. Calculate its area in mm² using πr² (to 3 significant figures).`, answer: Math.PI * (zC / 2) ** 2, tol: 0.01, unit: 'mm²',
       solution: [`r = ${zC} ÷ 2 = ${zC / 2} mm`, `area = π × ${zC / 2}² = ${round(Math.PI * (zC / 2) ** 2, 1)} mm²`], wrong: [{ value: Math.PI * zC ** 2, hint: 'You used the diameter – halve it to get the radius.' }] }, store, { compact: true }),
       renderQuestion({ id: 'mb_ctrl', type: 'mcq', ao: 'AO3', marks: 1, prompt: 'What is the purpose of the sterile water disc?', options: [{ t: 'It is a control: shows that the paper disc alone does not stop bacterial growth', ok: true, fb: 'Correct.' }, { t: 'It provides water for the bacteria', ok: false, fb: 'The agar already contains water.' }, { t: 'It kills the bacteria', ok: false, fb: 'There is no clear zone around it.' }] }, store, { compact: true }),

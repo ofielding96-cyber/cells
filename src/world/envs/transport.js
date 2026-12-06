@@ -21,12 +21,12 @@ export function buildTransport(ctx) {
   const edge = (y0, y1) => { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, y1 - y0, D)), boxMat); e.position.y = (y0 + y1) / 2; e.userData.noPick = true; G.add(e); };
   edge(0, TOP); edge(BOT, 0);
   const chanPos = [V(-10, 0, -3), V(9, 0, 4)], pumpPos = [V(-4, 0, 5), V(5, 0, -5), V(13, 0, -2)];
-  const holes = [...chanPos, ...pumpPos].map(p => ({ x: p.x, z: p.z, r: 1.6 }));
+  const holes = [...chanPos, ...pumpPos].map(p => ({ x: p.x, z: p.z, r: 1.8 }));
   const mem = bilayer(W, D, { t: 2, spacing: q >= 1 ? 0.62 : 0.85, holes });
   G.add(mem.group);
   const membraneGroup = mem.group;
-  const channels = chanPos.map(p => { const c = channelProtein(1.3, 2.8); c.position.copy(p); G.add(c); return c; });
-  const pumps = pumpPos.map(p => { const c = carrierProtein(1.4, 3.8); c.position.copy(p); G.add(c); return { obj: c, p, busy: 0, cargo: null, atp: false }; });
+  const channels = chanPos.map(p => { const c = channelProtein(1.45, 2.8, 0x7c5cf0); c.position.copy(p); G.add(c); return c; });
+  const pumps = pumpPos.map(p => { const c = carrierProtein(1.6, 4.9, 0xe07a2e); c.position.copy(p); G.add(c); return { obj: c, p, busy: 0, cargo: null, atp: false }; });
   // a mitochondrion below the membrane supplies ATP (energy from respiration)
   const mito = mitochondrion(6, 1.7, 3); mito.position.set(0, -9.5, 0); mito.rotation.y = 0.4; G.add(mito);
   // barrier that reduces the available surface area (diffusion experiments)
@@ -37,7 +37,7 @@ export function buildTransport(ctx) {
   const TYPES = {
     o2: { geo: new THREE.SphereGeometry(0.32, 10, 8), color: 0x7ee0a1, crosses: 'bilayer', label: 'Oxygen (small molecule)' },
     water: { geo: new THREE.SphereGeometry(0.26, 8, 6), color: 0x6ab8ff, crosses: 'bilayer', label: 'Water molecule' },
-    sugar: { geo: new THREE.DodecahedronGeometry(0.55), color: 0xffa060, crosses: 'none', label: 'Sugar (solute) – too large to pass' },
+    sugar: { geo: new THREE.DodecahedronGeometry(0.55), color: 0xf4eedc, crosses: 'none', label: 'Sugar (solute) – too large to pass' },
     ion: { geo: new THREE.OctahedronGeometry(0.42), color: 0xffd34a, crosses: 'pump', label: 'Mineral ion' },
     atp: { geo: new THREE.TetrahedronGeometry(0.38), color: 0xff5ab4, crosses: 'none', label: 'ATP (energy carrier)' }
   };
@@ -80,8 +80,8 @@ export function buildTransport(ctx) {
     const diff = sim.mode === 'diffusion';
     const t = diff ? sim.distance : 2;
     membraneGroup.scale.set(1, t / 2, 1);
-    channels.forEach(c => { c.visible = sim.mode !== 'active'; c.scale.set(1, (t + 1.2) / 2.8, 1); });
-    pumps.forEach(pp => pp.obj.visible = sim.mode === 'active');
+    channels.forEach(c => { c.visible = true; /* both protein types are always present in a real membrane; only the pumps work in active mode */ c.scale.set(1, (t + 2.4) / 2.8, 1); /* spans the bilayer and stands proud of both surfaces */ });
+    pumps.forEach(pp => pp.obj.visible = true);
     barrier.visible = diff && sim.area < 1;
     const covered = (1 - sim.area) * W;
     barrier.scale.set(Math.max(0.01, covered), t / 2 + 0.05, 1); barrier.position.set(-W / 2 + covered / 2, sim.membraneY, 0);
@@ -159,8 +159,8 @@ export function buildTransport(ctx) {
       const [, wi] = counts('water');
       const target = Math.max(-4.5, Math.min(4.5, (wi - sim.n0[1]) * 0.08));
       sim.membraneY += (target - sim.membraneY) * Math.min(1, dt * 1.5);
-      membraneGroup.position.y = sim.membraneY; channels.forEach(c => c.position.y = sim.membraneY);
-    } else { membraneGroup.position.y = 0; channels.forEach(c => c.position.y = 0); }
+      membraneGroup.position.y = sim.membraneY; channels.forEach(c => c.position.y = sim.membraneY); pumps.forEach(pp => pp.obj.position.y = sim.membraneY);
+    } else { membraneGroup.position.y = 0; channels.forEach(c => c.position.y = 0); pumps.forEach(pp => pp.obj.position.y = 0); }
     fluxT += dt;
     if (fluxT >= 1) { sim.stats.flux.push(fluxAcc); if (sim.stats.flux.length > 40) sim.stats.flux.shift(); fluxAcc = 0; fluxT = 0; }
     draw();

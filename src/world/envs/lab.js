@@ -15,7 +15,7 @@ function hologram(id, q) {
   if (id === 'animal') {
     g.add(new THREE.Mesh(blobGeo(0.42, { seg: 32, amp: 0.07 }), membraneMat(COL.membrane, 0.35, 0.5, { key: 'h-am' })));
     const n = nucleus(0.14, { cut: true, q: 0.3 }); n.position.set(-0.08, 0.02, 0); g.add(n);
-    for (let i = 0; i < 5; i++) { const m = mitochondrion(0.1, 0.03, i); const a = i * 1.3; m.position.set(Math.cos(a) * 0.26, Math.sin(a * 2) * 0.12, Math.sin(a) * 0.24); g.add(m); }
+    for (let i = 0; i < 5; i++) { const m = mitochondrion(0.1, 0.03, i, { detail: false }); const a = i * 1.3; m.position.set(Math.cos(a) * 0.26, Math.sin(a * 2) * 0.12, Math.sin(a) * 0.24); g.add(m); }
   } else if (id === 'plant') {
     g.add(new THREE.Mesh(roundedBox(0.8, 0.5, 0.5, 0.06, 3), bioMat({ color: COL.wall, opacity: 0.5, side: THREE.DoubleSide, key: 'h-pw' })));
     g.add(new THREE.Mesh(roundedBox(0.66, 0.36, 0.36, 0.08, 3), bioMat({ color: COL.vacuole, opacity: 0.3, key: 'h-pv' })));

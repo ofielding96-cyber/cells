@@ -31,11 +31,21 @@ export function addLights(group, { sky = 0xfff4e8, ground = 0x302018, hemi = 1.3
 }
 
 /** faint particles that fill the cytoplasm: it is a crowded solution, not empty space */
-export function cytosol(count, sampler, color = 0xffffff, size = 0.25, opacity = 0.35, tex = null) {
+// Particles closer to the camera than fade[0] are invisible and fade in by fade[1] (world units), so that
+// out-of-focus blobs never block the view while exploring inside a cell.
+export function cytosol(count, sampler, color = 0xffffff, size = 0.25, opacity = 0.35, tex = null, { fade = [1.5, 5] } = {}) {
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) { const p = sampler(i); pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const m = new THREE.PointsMaterial({ color, size, transparent: true, opacity, depthWrite: false, map: tex, sizeAttenuation: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFade = { value: new THREE.Vector2(fade[0], fade[1]) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uFade; varying float vFade;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvFade = smoothstep(uFade.x, uFade.y, -mvPosition.z);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;')
+      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= vFade;\n#include <alphatest_fragment>');
+  };
+  m.customProgramCacheKey = () => 'cytosol-fade';
   return new THREE.Points(g, m);
 }
 

@@ -13,7 +13,7 @@ export const COL = {
   membrane: 0xe0a070, cytoplasmAnimal: 0xf2d6b0, nucleus: 0x6a4fa8, envelope: 0x8a6cc8, chromatin: 0x3c2770, nucleolus: 0x2a1d50,
   mito: 0xd4553c, mitoInner: 0xe88860, crista: 0xf3b08a, ribosome: 0x8a2c2c, er: 0x6aa6d8, golgi: 0xe8a640,
   wall: 0xc9d48a, plantMembrane: 0xe2b070, vacuole: 0x9fd6d0, chloro: 0x3f9a3a, granum: 0x1f5e22, starch: 0xf1f0e4,
-  bactWall: 0xc8b26a, bactCyto: 0xb9c7d6, dna: 0x6b4a2a, plasmid: 0x2f9d58, capsule: 0xd8d0a0, flagellum: 0xb8b8b0,
+  bactWall: 0xc8b26a, bactCyto: 0xb9c7d6, dna: 0xe8b04a, plasmid: 0x2fd0a0, capsule: 0xd8d0a0, flagellum: 0xb8b8b0,
   chromA: 0xc8456a, chromB: 0xe0a030, lysosome: 0x7a2a3a
 };
 
@@ -69,28 +69,79 @@ export function randInSphere(rand, R, minR = 0) {
 }
 
 // ------------------------------------------------------------ organelles
-/** Mitochondrion along x: translucent outer membrane, inner membrane with folded cristae (enlarged inner folds are visible through the outer membrane). */
-export function mitochondrion(len = 4, rad = 1, seed = 1) {
-  const g = new THREE.Group(), rand = rng(seed * 97 + 5);
-  const outer = new THREE.Mesh(new THREE.CapsuleGeometry(rad, Math.max(0.01, len - 2 * rad), 6, 18), membraneMat(COL.mito, 0.42, 0.45, { key: 'mito-o' }));
-  outer.rotation.z = Math.PI / 2; g.add(outer);
-  const inner = new THREE.Mesh(new THREE.CapsuleGeometry(rad * 0.86, Math.max(0.01, len - 2 * rad), 6, 16), bioMat({ color: COL.mitoInner, opacity: 0.5, side: THREE.DoubleSide, key: 'mito-i', rimStrength: 0.2 }));
-  inner.rotation.z = Math.PI / 2; g.add(inner);
-  const n = Math.max(3, Math.round(len / rad * 2.2));
-  const geos = [];
-  for (let i = 0; i < n; i++) {
-    const x = -len / 2 + rad * 0.7 + (i + 0.5) * (len - rad * 1.4) / n;
-    const side = i % 2 ? 1 : -1;
-    const bx = new THREE.BoxGeometry(rad * 0.09, rad * 1.15, rad * 1.35, 1, 4, 4);
-    // bend each crista slightly so the folds look organic
-    const p = bx.attributes.position;
-    for (let k = 0; k < p.count; k++) { const yy = p.getY(k), zz = p.getZ(k); p.setX(k, p.getX(k) + 0.12 * rad * Math.sin(yy * 2.2 / rad + zz)); }
-    bx.translate(x + (rand() - 0.5) * 0.1 * rad, side * rad * 0.2, 0);
-    geos.push(bx);
+// ---- mitochondrion: the inner membrane is ONE continuous surface whose folds (cristae) are infoldings of it,
+// built by sweeping a folded 2D outline (top view) through the height of the organelle.
+const _mitoCache = new Map();
+/** closed outline (x along the length, z across) of the inner membrane, with n infoldings from alternating sides; units of rad */
+function mitoOutline(A, B, n) {
+  const a = A - B, pts = [], wf = Math.min(0.2 * B, (2 * a) / (n + 1) * 0.32), depth = B * 1.32, xs = [];
+  for (let i = 0; i < n; i++) xs.push(-a + (i + 1) * (2 * a) / (n + 1));
+  const finger = (x, sg) => { // a crista: in from the wall at z = sg·B, round tip, back out (sg = +1 top side, −1 bottom side)
+    const zc = sg * (B - depth + wf / 2);
+    pts.push(V(x - sg * wf / 2, 0, sg * B), V(x - sg * wf / 2, 0, zc));
+    for (let k = 1; k < 6; k++) { const t = Math.PI * k / 6; pts.push(V(x - sg * Math.cos(t) * wf / 2, 0, zc - sg * Math.sin(t) * wf / 2)); }
+    pts.push(V(x + sg * wf / 2, 0, zc), V(x + sg * wf / 2, 0, sg * B));
+  };
+  // top side (z = +B), left → right, folds hanging down at even i
+  for (let i = 0; i < n; i++) { if (i % 2 === 0) { pts.push(V(xs[i] - wf * 1.6, 0, B)); finger(xs[i], 1); pts.push(V(xs[i] + wf * 1.6, 0, B)); } }
+  for (let k = 0; k <= 8; k++) { const t = -Math.PI / 2 + Math.PI * k / 8; pts.push(V(a + Math.cos(t) * B, 0, -Math.sin(t) * B)); } // right cap
+  // bottom side (z = −B), right → left, folds rising at odd i
+  for (let i = n - 1; i >= 0; i--) { if (i % 2 === 1) { pts.push(V(xs[i] + wf * 1.6, 0, -B)); finger(xs[i], -1); pts.push(V(xs[i] - wf * 1.6, 0, -B)); } }
+  for (let k = 0; k <= 8; k++) { const t = Math.PI / 2 + Math.PI * k / 8; pts.push(V(-a + Math.cos(t) * B, 0, -Math.sin(t) * B)); } // left cap
+  return { pts, a };
+}
+/** sweep a closed outline through the height: cross-section shrinks like a capsule towards the top and bottom. th0..th1 ⊂ [0, π] (π/2 = equator) */
+function sweepGeo(curve, a, ry, th0, th1, nu, nv) {
+  const P = curve.getSpacedPoints(nu), pos = [], idx = [];
+  for (let j = 0; j <= nv; j++) {
+    const th = th0 + (th1 - th0) * j / nv, s = Math.sin(th), y = ry * Math.cos(th);
+    for (let i = 0; i < nu; i++) { const p = P[i], ax = Math.abs(p.x); pos.push(Math.sign(p.x) * (Math.min(ax, a) + Math.max(0, ax - a) * s), y, p.z * s); }
   }
-  const cr = new THREE.Mesh(mergeGeometries(geos), bioMat({ color: COL.crista, roughness: 0.6, key: 'crista', rimStrength: 0.1 }));
-  g.add(cr);
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const i2 = (i + 1) % nu, A = j * nu + i, B = j * nu + i2, C = (j + 1) * nu + i, D = (j + 1) * nu + i2; idx.push(A, C, B, B, C, D); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+/**
+ * Mitochondrion along x (length len, radius rad). Translucent smooth OUTER membrane; opaque INNER membrane whose folds
+ * (cristae) are continuous infoldings of it. cut = top half removed (as in a textbook cut model) so the folds are seen
+ * in section, with a rim marking each of the two membranes. detail = false gives a simple capsule for tiny models.
+ */
+export function mitochondrion(len = 4, rad = 1, seed = 1, { cut = false, detail = true } = {}) {
+  const g = new THREE.Group();
+  const outerMat = membraneMat(COL.mito, cut ? 0.5 : 0.36, 0.45, { key: 'mito-o' + cut });
+  if (!detail) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(rad, Math.max(0.01, len - 2 * rad), 4, 10), bioMat({ color: COL.mito, key: 'mito-s' })); m.rotation.z = Math.PI / 2; g.add(m); tagPick(g, 'mitochondrion'); g.userData.kind = 'mitochondrion'; return g; }
+  const ratio = Math.max(2, Math.round(len / rad * 4) / 4), n = Math.max(3, Math.round(ratio * 1.9)), A = ratio / 2;
+  const key = ratio + (cut ? 'c' : 'f');
+  let geo = _mitoCache.get(key);
+  if (!geo) {
+    const B = 0.84, { pts, a } = mitoOutline(A * 0.94, B, n);
+    const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+    const nu = Math.round(60 + n * 26);
+    const inner = sweepGeo(curve, a, 0.82, cut ? Math.PI / 2 : 0.02, Math.PI - 0.02, nu, cut ? 7 : 12);
+    const oc = new THREE.CatmullRomCurve3(mitoOutline(A, 1, 0).pts, true, 'centripetal');
+    const outer = sweepGeo(oc, A - 1, 1, cut ? Math.PI / 2 : 0.0, Math.PI, 72, cut ? 8 : 14);
+    let rims = null;
+    if (cut) { // the cut edges: a thin rim on each membrane makes the double membrane (and the intermembrane space) visible
+      const ri = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curve.getSpacedPoints(nu).slice(0, -1), true), nu * 2, 0.035, 4, true);
+      const ro = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(oc.getSpacedPoints(72).slice(0, -1), true), 160, 0.045, 4, true);
+      rims = { ri, ro };
+    }
+    geo = { inner, outer, rims };
+    _mitoCache.set(key, geo);
+  }
+  const k = rad;
+  const outer = new THREE.Mesh(geo.outer, outerMat); outer.scale.setScalar(k); outer.renderOrder = 2; g.add(outer);
+  const inner = new THREE.Mesh(geo.inner, bioMat({ color: COL.mitoInner, side: THREE.DoubleSide, roughness: 0.55, rim: 0xffd2a0, rimStrength: 0.3, key: 'mito-i2' }));
+  inner.scale.setScalar(k); inner.userData.part = 'inner membrane'; g.add(inner);
+  if (geo.rims) {
+    const ri = new THREE.Mesh(geo.rims.ri, bioMat({ color: 0xffc27a, roughness: 0.5, key: 'mito-ri' })); ri.scale.setScalar(k); g.add(ri);
+    const ro = new THREE.Mesh(geo.rims.ro, bioMat({ color: 0xc2452e, roughness: 0.5, key: 'mito-ro' })); ro.scale.setScalar(k); g.add(ro);
+    // matrix: a pale fill with a few granules (enrichment detail)
+    const rand = rng(seed * 97 + 5), gm = bioMat({ color: 0xe8c890, roughness: 0.7, key: 'mito-gran' });
+    for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), gm); s.position.set((rand() - 0.5) * (len / rad - 1.6), -0.25 - rand() * 0.3, (rand() - 0.5) * 0.9).multiplyScalar(k); g.add(s); }
+  }
   tagPick(g, 'mitochondrion');
+  inner.userData.pick = 'mitochondrion';
   g.userData.kind = 'mitochondrion';
   return g;
 }
@@ -125,14 +176,24 @@ export function nucleus(r = 6, { cut = true, seed = 3, q = 1 } = {}) {
   g.add(pores);
   tagPick(env, 'nucleus'); tagPick(env2, 'nucleus'); tagPick(pores, 'nucleus');
   // chromatin: DNA spread out as fine threads (not condensed chromosomes in a non-dividing cell)
-  const chromMat = bioMat({ color: COL.chromatin, roughness: 0.75, key: 'chromatin', rim: 0x9a7ad8, rimStrength: 0.15 });
-  const strands = Math.round(9 * q + 3);
+  const chromMat = bioMat({ color: 0x4a2f86, roughness: 0.75, key: 'chromatin', rim: 0xb59cf0, rimStrength: 0.3 });
+  // an irregular network of fine, loosely coiled threads (euchromatin), merged into one mesh …
+  const strands = Math.round(18 * q + 6), tubes = [];
   for (let i = 0; i < strands; i++) {
-    const pts = walkInEllipsoid(rand, r * 0.85, r * 0.85, r * 0.85, 26, r * 0.22);
+    const pts = walkInEllipsoid(rand, r * 0.84, r * 0.84, r * 0.84, 46, r * 0.11);
     if (pts.length < 4) continue;
-    const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 4, r * 0.03, 5, false), chromMat);
-    t.userData.pick = 'chromatin'; g.add(t);
+    tubes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, r * 0.011, 4, false));
   }
+  const net = new THREE.Mesh(mergeGeometries(tubes), chromMat); net.userData.pick = 'chromatin'; g.add(net);
+  // … with denser clumps lying against the inside of the envelope (heterochromatin)
+  const het = [];
+  for (let i = 0; i < Math.round(16 * q + 6); i++) {
+    const n = V(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize();
+    if (cut && (Math.atan2(n.z, -n.x) + Math.PI * 2) % (Math.PI * 2) > phiLen) continue;
+    const b = blobGeo(r * (0.07 + rand() * 0.06), { seg: 10, amp: 0.35, seed: i + seed }); b.scale(1.6, 0.55, 1.3);
+    b.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n)); b.translate(n.x * r * 0.88, n.y * r * 0.88, n.z * r * 0.88); het.push(b);
+  }
+  if (het.length) { const hm = new THREE.Mesh(mergeGeometries(het), chromMat); hm.userData.pick = 'chromatin'; g.add(hm); }
   const nl = new THREE.Mesh(blobGeo(r * 0.28, { seg: 24, amp: 0.15, seed }), bioMat({ color: COL.nucleolus, roughness: 0.8, key: 'nucleolus' }));
   nl.position.set(-r * 0.25, r * 0.1, r * 0.2); nl.userData.pick = 'nucleolus'; g.add(nl);
   // nucleoplasm haze
@@ -182,29 +243,64 @@ export function golgi(size = 3, rand = rng(9)) {
   return g;
 }
 
-/** Chloroplast: lens-shaped double envelope, grana (stacks of thylakoid discs) linked by lamellae, a starch grain. Long axis along x. */
-export function chloroplast(len = 5, seed = 2, { detail = true } = {}) {
+/** paint a geometry with one colour (vertex colours), or with `side` on faces whose normal is roughly horizontal */
+function paint(geo, top, side = top) {
+  const n = geo.attributes.normal, c = new Float32Array(n.count * 3), A = new THREE.Color(top), B = new THREE.Color(side);
+  for (let i = 0; i < n.count; i++) { const col = Math.abs(n.getY(i)) > 0.7 ? A : B; c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
+}
+/**
+ * Chloroplast (long axis x, flattened in y): a double-membrane envelope around the stroma, containing grana – stacks of
+ * separate flattened thylakoid discs (with gaps between them) – joined by thin stroma lamellae, plus a starch grain.
+ * cut = top half of the envelope removed so the internal membranes can be seen (inspector and close-up views).
+ */
+export function chloroplast(len = 5, seed = 2, { detail = true, cut = false } = {}) {
   const g = new THREE.Group(), rand = rng(seed * 13 + 1);
-  const outer = new THREE.Mesh(new THREE.SphereGeometry(len / 2, 28, 18), membraneMat(0x4fa844, detail ? 0.7 : 0.94, 0.5, { key: 'chl-o' + detail }));
-  outer.scale.set(1, 0.42, 0.62); g.add(outer);
+  const R = len / 2, SY = 0.42, SZ = 0.62;
+  const hemi = (r, seg = 36) => cut ? new THREE.SphereGeometry(r, seg, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2) : new THREE.SphereGeometry(r, seg, 20);
+  const outer = new THREE.Mesh(hemi(R), membraneMat(0x4fa844, !detail ? 0.94 : cut ? 0.55 : 0.42, 0.5, { key: 'chl-o' + detail + cut }));
+  outer.scale.set(1, SY, SZ); outer.renderOrder = 2; g.add(outer);
   if (detail) {
-    const stroma = new THREE.Mesh(new THREE.SphereGeometry(len / 2 * 0.93, 24, 14), bioMat({ color: 0x8fc77e, opacity: 0.35, side: THREE.BackSide, key: 'stroma' }));
+    const inner = new THREE.Mesh(hemi(R * 0.93), membraneMat(0xa8dc8c, 0.22, 0.35, { key: 'chl-i' + cut }));
+    inner.scale.copy(outer.scale); inner.renderOrder = 1; g.add(inner);
+    const stroma = new THREE.Mesh(hemi(R * 0.91, 24), bioMat({ color: 0xbfe3a6, opacity: cut ? 0.25 : 0.18, side: THREE.BackSide, depthWrite: false, key: 'stroma' + cut }));
     stroma.scale.copy(outer.scale); g.add(stroma);
-    const disc = new THREE.CylinderGeometry(len * 0.05, len * 0.05, len * 0.018, 14);
-    const geos = [];
-    const nG = Math.round(len * 2.6);
-    for (let i = 0; i < nG; i++) {
-      const x = (i / (nG - 1) - 0.5) * len * 0.62, z = (rand() - 0.5) * len * 0.3;
-      const lim = Math.sqrt(Math.max(0, 1 - (2 * x / len) ** 2 - (2 * z / (len * 0.62)) ** 2)) * len * 0.21 * 0.8;
-      const nD = Math.max(3, Math.min(9, Math.round(lim / (len * 0.024))));
-      for (let k = 0; k < nD; k++) { const d = disc.clone(); d.translate(x, -nD * len * 0.0115 + k * len * 0.023, z); geos.push(d); }
+    if (cut) { // two rims at the cut edge: the double membrane of the envelope
+      [[R, 0x2f7d2c, 0.022], [R * 0.93, 0xd7f2c4, 0.016]].forEach(([r, c, t]) => {
+        const pts = []; for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2; pts.push(V(Math.cos(a) * r, 0, Math.sin(a) * r * SZ)); }
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 128, t * len, 5, true), bioMat({ color: c, roughness: 0.5, key: 'chl-rim' + c })));
+      });
     }
-    // lamellae connecting grana
-    for (let k = 0; k < 7; k++) { const b = new THREE.BoxGeometry(len * 0.55, len * 0.006, len * 0.02); b.rotateY((rand() - 0.5) * 0.6); b.translate(0, (rand() - 0.5) * len * 0.08, (k - 3) * len * 0.035); geos.push(b); }
-    const gr = new THREE.Mesh(mergeGeometries(geos), bioMat({ color: COL.granum, roughness: 0.7, key: 'granum' }));
-    gr.userData.pick = 'chloroplast'; g.add(gr);
-    const st = new THREE.Mesh(blobGeo(len * 0.1, { seg: 16, amp: 0.2, seed }), bioMat({ color: COL.starch, roughness: 0.8, key: 'starch' }));
-    st.scale.set(1.4, 0.8, 1); st.position.set(len * 0.18, -len * 0.03, len * 0.08); st.userData.pick = 'chloroplast'; g.add(st);
+    // grana: positions spread through the lens-shaped interior (minimum spacing so stacks never merge)
+    const rg = 0.056 * len, dt = 0.012 * len, gap = 0.0105 * len, pitch = dt + gap;
+    const halfH = (x, z) => R * SY * 0.86 * Math.sqrt(Math.max(0, 1 - (x / R) ** 2 - (z / (R * SZ)) ** 2));
+    const grana = [];
+    for (let k = 0; k < 600 && grana.length < 18; k++) {
+      const x = (rand() * 2 - 1) * R * 0.78, z = (rand() * 2 - 1) * R * SZ * 0.72;
+      const h = Math.min(halfH(x - Math.sign(x) * rg, z), halfH(x + Math.sign(x) * rg, z - Math.sign(z) * rg), halfH(x, z + Math.sign(z) * rg));
+      const nD = Math.min(9, Math.floor((2 * h) / pitch));
+      if (nD < 3 || grana.some(o => Math.hypot(o.x - x, o.z - z) < rg * 2.5)) continue;
+      grana.push({ x, z, nD, y0: -(nD * pitch - gap) / 2 + (rand() - 0.5) * gap });
+    }
+    const geos = [], disc = new THREE.CylinderGeometry(rg, rg, dt, 18, 1);
+    paint(disc, 0x2f7f30, 0x8fd36a);
+    grana.forEach(G => { for (let d = 0; d < G.nD; d++) { const c = disc.clone(); c.translate(G.x, G.y0 + dt / 2 + d * pitch, G.z); geos.push(c); } });
+    // stroma lamellae: thin sheets joining each granum to its nearest neighbours, at different heights
+    grana.forEach((A, i) => {
+      const near = grana.map((B, j) => ({ B, j, d: Math.hypot(A.x - B.x, A.z - B.z) })).filter(o => o.j > i).sort((a, b) => a.d - b.d).slice(0, 2);
+      near.forEach(({ B }) => {
+        const ya = A.y0 + dt / 2 + Math.floor(rand() * A.nD) * pitch, yb = B.y0 + dt / 2 + Math.floor(rand() * B.nD) * pitch;
+        const p0 = V(A.x, ya, A.z), p1 = V(B.x, yb, B.z), d = p1.clone().sub(p0), L = d.length();
+        const pl = new THREE.BoxGeometry(L, dt * 0.5, rg * 0.42); paint(pl, 0x7cc35a);
+        pl.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), d.normalize())); pl.translate((A.x + B.x) / 2, (ya + yb) / 2, (A.z + B.z) / 2);
+        geos.push(pl);
+      });
+    });
+    const gr = new THREE.Mesh(mergeGeometries(geos.map(x => x.index ? x.toNonIndexed() : x)), bioMat({ vertexColors: true, roughness: 0.6, mottle: 0.1, key: 'granum-v' }));
+    gr.userData.part = 'grana'; g.add(gr);
+    g.userData.grana = grana.length; g.userData.discs = grana.reduce((a, G) => a + G.nD, 0);
+    const st = new THREE.Mesh(blobGeo(len * 0.08, { seg: 16, amp: 0.2, seed }), bioMat({ color: COL.starch, roughness: 0.8, key: 'starch' }));
+    st.scale.set(1.4, 0.7, 1); st.position.set(-R * 0.55, -R * SY * 0.35, R * SZ * 0.3); g.add(st);
   }
   tagPick(g, 'chloroplast');
   g.userData.kind = 'chloroplast';
@@ -297,33 +393,34 @@ export function boxShellPoint(rand, hx, hy, hz, d, t) {
 
 /** Bacterium (rod, along x): optional capsule, cell wall (NOT cellulose), membrane, cytoplasm, ribosomes,
  * main circular DNA (folded into a nucleoid region, no nuclear membrane), plasmids, optional flagellum and pili. */
-export function bacterium({ L = 40, R = 9, q = 1, seed = 8, capsule = true, flagellum = true, pili = true, ribosomes = 260, ribR = 0.45, plasmids = 3 } = {}) {
+export function bacterium({ L = 40, R = 9, q = 1, seed = 8, capsule = true, flagellum = true, pili = true, ribosomes = 260, ribR = 0.45, plasmids = 3, avoid = [] } = {}) {
   const g = new THREE.Group(), rand = rng(seed), mid = Math.max(0.01, L - 2 * R);
   const mk = (r, mat, pick) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, mid, 10, 36), mat); m.rotation.z = Math.PI / 2; m.userData.pick = pick; return m; };
   const parts = {};
   if (capsule) { parts.capsule = mk(R * 1.16, bioMat({ color: COL.capsule, opacity: 0.16, side: THREE.DoubleSide, rimStrength: 0.25, rim: 0xf0e8c0, key: 'bcap' }), 'capsule'); g.add(parts.capsule); }
   parts.wall = mk(R, bioMat({ color: COL.bactWall, opacity: 0.38, side: THREE.DoubleSide, rimStrength: 0.35, rim: 0xe8d890, mottle: 0.35, mottleScale: 2, key: 'bwall' }), 'bacterial cell wall'); g.add(parts.wall);
   parts.membrane = mk(R * 0.93, membraneMat(COL.membrane, 0.26, 0.3, { key: 'bmem' }), 'cell membrane'); g.add(parts.membrane);
-  // nucleoid: the single main circular chromosome, folded many times
-  const nuc = new THREE.Group();
-  for (let k = 0; k < 2; k++) {
-    const pts = [];
-    for (let i = 0; i < 90; i++) {
-      const a = i / 90 * Math.PI * 2;
-      pts.push(V(Math.cos(a) * L * 0.26 + Math.sin(a * 7 + k) * L * 0.07 + (rand() - 0.5) * L * 0.04, Math.sin(a * 5 + k * 2) * R * 0.38 + (rand() - 0.5) * R * 0.1, Math.sin(a) * R * 0.45 + Math.cos(a * 6) * R * 0.12));
-    }
-    if (k === 1) break;
-    nuc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 520, R * 0.035, 6, true), bioMat({ color: COL.dna, roughness: 0.7, key: 'nucleoid', rim: 0xd0a070, rimStrength: 0.15 })));
+  // nucleoid: the single main circular chromosome – one closed loop, folded into large loops and supercoiled (tightly
+  // coiled on itself), lying free in the cytoplasm with no membrane around it
+  const nuc = new THREE.Group(), NP = Math.round(900 * Math.max(0.6, q)), cpts = [];
+  for (let i = 0; i < NP; i++) {
+    const a = i / NP * Math.PI * 2;
+    const base = V(Math.cos(a) * L * 0.24 + Math.sin(a * 7) * L * 0.06, Math.sin(a * 5 + 1) * R * 0.34, Math.sin(a) * R * 0.42 + Math.cos(a * 6) * R * 0.13);
+    const tw = a * 70, A = R * 0.07; // supercoiling
+    cpts.push(base.add(V(Math.cos(tw) * A * 0.6, Math.sin(tw) * A, Math.cos(tw + 1.3) * A * 0.8)));
   }
+  const dnaMat = bioMat({ color: COL.dna, roughness: 0.55, key: 'nucleoid2', rim: 0xffe2a0, rimStrength: 0.35 });
+  nuc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cpts, true), NP * 2, R * 0.021, 5, true), dnaMat));
   tagPick(nuc, 'circular DNA'); g.add(nuc); parts.dna = nuc;
+  // plasmids: much smaller, separate closed loops of DNA, in a contrasting colour, away from the nucleoid
   parts.plasmids = [];
+  const plPos = [V(-L * 0.36, R * 0.42, R * 0.18), V(L * 0.05, -R * 0.62, R * 0.2), V(L * 0.29, R * 0.46, -R * 0.42)];
   for (let i = 0; i < plasmids; i++) {
-    const pl = circularDNA(R * (0.12 + 0.05 * rand()), rand, { tube: R * 0.028, color: COL.plasmid, fold: 0.15 });
-    pl.position.set((i - (plasmids - 1) / 2) * L * 0.25 + (rand() - 0.5) * 2, (rand() < 0.5 ? 1 : -1) * R * 0.55, (rand() - 0.5) * R * 0.5);
-    pl.rotation.set(rand() * 3, rand() * 3, rand() * 3); pl.userData.pick = 'plasmid'; g.add(pl); parts.plasmids.push(pl);
+    const pl = circularDNA(R * (0.15 + 0.04 * rand()), rand, { tube: R * 0.038, color: COL.plasmid, fold: 0.18, n: 48 });
+    pl.position.copy(plPos[i % 3]); pl.rotation.set(rand() * 3, rand() * 3, rand() * 3); pl.userData.pick = 'plasmid'; g.add(pl); parts.plasmids.push(pl);
   }
-  const rib = scatter(ribosomeGeo(ribR), bioMat({ color: 0xe0805a, roughness: 0.6, key: 'brib' }), Math.round(ribosomes * q), () => {
-    for (;;) { const x = (rand() * 2 - 1) * (L / 2 - R * 0.2), y = (rand() * 2 - 1) * R * 0.85, z = (rand() * 2 - 1) * R * 0.85; const cx = Math.max(0, Math.abs(x) - mid / 2); if (cx * cx + y * y + z * z < (R * 0.85) ** 2) return V(x, y, z); }
+  const rib = scatter(ribosomeGeo(ribR), bioMat({ color: 0xa8504a, roughness: 0.6, key: 'brib2' }), Math.round(ribosomes * q), () => {
+    for (;;) { const x = (rand() * 2 - 1) * (L / 2 - R * 0.2), y = (rand() * 2 - 1) * R * 0.85, z = (rand() * 2 - 1) * R * 0.85; const cx = Math.max(0, Math.abs(x) - mid / 2); const p = V(x, y, z); if (cx * cx + y * y + z * z < (R * 0.85) ** 2 && !avoid.some(a => a.p.distanceTo(p) < a.r)) return p; }
   }, rand, 0.8, 1.15);
   rib.userData.pick = 'ribosome'; g.add(rib); parts.ribosomes = rib;
   if (flagellum) {
@@ -357,8 +454,8 @@ export function bilayer(w, d, { t = 2, spacing = 0.55, holes = [], seed = 2 } = 
   }
   const headR = spacing * 0.42;
   const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(headR, 10, 8), bioMat({ color: 0x3fb7b0, roughness: 0.55, key: 'lip-head', rimStrength: 0.1 }), pts.length * 2);
-  const tailGeo = new THREE.CylinderGeometry(headR * 0.16, headR * 0.12, t * 0.42, 4);
-  const tails = new THREE.InstancedMesh(tailGeo, bioMat({ color: 0xc9b98a, roughness: 0.8, key: 'lip-tail' }), pts.length * 4);
+  const tailGeo = new THREE.CylinderGeometry(headR * 0.27, headR * 0.2, t * 0.42, 6);
+  const tails = new THREE.InstancedMesh(tailGeo, bioMat({ color: 0xd8c896, roughness: 0.8, key: 'lip-tail' }), pts.length * 4);
   const M = new THREE.Matrix4(), q0 = new THREE.Quaternion(), s1 = V(1, 1, 1);
   let hi = 0, ti = 0;
   pts.forEach(([x, z]) => {
@@ -367,7 +464,7 @@ export function bilayer(w, d, { t = 2, spacing = 0.55, holes = [], seed = 2 } = 
       for (const off of [-0.3, 0.3]) {
         const wig = (rand() - 0.5) * 0.25;
         const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(wig, 0, off * 0.25));
-        M.compose(V(x + off * headR, side * (t / 2 - headR * 0.6 - t * 0.21), z), qq, s1); tails.setMatrixAt(ti++, M);
+        M.compose(V(x + off * headR * 1.1, side * (t / 2 - headR * 0.6 - t * 0.21), z), qq, s1); tails.setMatrixAt(ti++, M);
       }
     }
   });
@@ -404,3 +501,23 @@ export function redBloodCellGeo(r = 1) {
 }
 
 export { rng };
+
+// ------------------------------------------------------------ compartment geometry (used for placement and regression tests)
+/** signed distance from p to a rounded box centred at the origin (half sizes h = [hx, hy, hz], corner radius r): < 0 inside */
+export function sdRoundBox(p, h, r) {
+  const qx = Math.abs(p.x) - (h[0] - r), qy = Math.abs(p.y) - (h[1] - r), qz = Math.abs(p.z) - (h[2] - r);
+  const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0);
+  return Math.hypot(ox, oy, oz) + Math.min(Math.max(qx, qy, qz), 0) - r;
+}
+
+/** points on the outer surface of an organelle (its first mesh), in the coordinates of `root` – for compartment checks */
+export function surfacePoints(obj, root, max = 90) {
+  obj.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  let mesh = null; obj.traverse(o => { if (!mesh && o.isMesh) mesh = o; });
+  if (!mesh) return [];
+  const M = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld);
+  const pos = mesh.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / max)), out = [];
+  for (let i = 0; i < pos.count; i += step) out.push(V().fromBufferAttribute(pos, i).applyMatrix4(M));
+  return out;
+}

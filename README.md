@@ -71,14 +71,16 @@ src/main.js          renderer, camera, quality, loop
 src/app.js           App shell: HUD, panels, intro, settings, stations, transitions
 src/core/            state (localStorage), progress and badges, audio
 src/nav/             first-person navigator (guided and free)
-src/world/           procedural geometry, materials, textures, environments (envs/)
+src/world/           procedural geometry, materials, textures, environments (envs/);
+                     leaf.js is a reusable leaf cross-section, envs/plantcell.js the compartmentalised plant cell
 src/content/         stops, checkpoints, hotspots, field tasks, questions, vocabulary, routes
 src/ui/              hotspots, scale HUD and compare tool, inspector, investigations,
                      environment controls, journal, quiz, report and certificate
 src/i18n/strings.js  UI strings (English; structure ready for translation)
 scripts/serve.mjs    tiny static server for development
 tests/run.mjs        content tests + Playwright browser tests
-docs/                science notes, limitations, testing, deployment, AQA coverage
+docs/                science notes, limitations, testing, deployment, AQA coverage;
+                     screenshots/before and screenshots/after compare versions 1.0 and 1.1
 ```
 
 ## Documentation

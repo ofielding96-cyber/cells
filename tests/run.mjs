@@ -207,6 +207,49 @@ await pg.waitForFunction(() => window.__expedition.world.current.sim.membraneY <
 const my = await pg.evaluate(() => window.__expedition.world.current.sim.membraneY);
 ok(my < -0.5, 'osmosis: water leaves the cell in a concentrated solution (inside shrinks)', `membraneY ${my}`);
 
+// --- V1.1 scientific geometry (regression checks for the visual refinement release)
+section('Scientific geometry (V1.1)');
+const stopIx = (id) => STOPS.findIndex(s => s.id === id);
+const geo = await pg.evaluate(async (ix) => {
+  const app = window.__expedition, W = app.world, out = {};
+  const go = async (i) => { app.nav.teleportToStop(i); await new Promise(r => setTimeout(r, 120)); };
+  // plant cell: every organelle in the cytoplasm layer, sap only in the vacuole, in every turgor state
+  await go(ix.p_out); const plant = W.current;
+  out.plant = []; for (const v of [1, 0.5, 0, 1]) { plant.set('turgor', v); out.plant.push(plant.checkCompartments()); }
+  plant.set('cutaway', true); out.plantCut = W.clip.constant; plant.set('cutaway', false); out.plantCutOff = W.clip.constant;
+  // chloroplasts: grana made of separate thylakoid discs
+  out.chloro = []; plant.group.traverse(o => { if (o.userData.kind === 'chloroplast' && o.userData.grana) out.chloro.push([o.userData.grana, o.userData.discs]); });
+  // leaf section: chloroplasts only inside mesophyll and guard cells
+  await go(ix.p_tissue); out.leaf = W.current.checkLeaf();
+  // animal cut-away
+  await go(ix.a_out); const an = W.current; an.set('cutaway', true); out.animalCut = W.clip.constant; an.set('cutaway', false); out.animalCutOff = W.clip.constant;
+  // bacterium: distinct chromosome and plasmids; no ribosome right at the inside viewpoint
+  await go(ix.b_in); const b = W.current; let bact = null; b.group.traverse(o => { if (o.userData.parts && o.userData.parts.ribosomes) bact = o; });
+  const P = bact.userData.parts, cam = b.vps.b_in.pos, M = new (cam.constructor)(), mat = P.ribosomes.matrixWorld.clone(); let near = 1e9;
+  const m4 = P.ribosomes.instanceMatrix.array;
+  for (let i = 0; i < P.ribosomes.count; i++) { M.set(m4[i * 16 + 12], m4[i * 16 + 13], m4[i * 16 + 14]).applyMatrix4(mat); near = Math.min(near, M.distanceTo(cam)); }
+  const colOf = (g) => { let c = null; g.traverse(o => { if (!c && o.material && o.material.color) c = o.material.color.getHex(); }); return c; };
+  out.bact = { near, plasmids: P.plasmids.length, dna: colOf(P.dna), plasmid: colOf(P.plasmids[0]) };
+  return out;
+}, { p_out: stopIx('p_out'), p_tissue: stopIx('p_tissue'), a_out: stopIx('a_out'), b_in: stopIx('b_in') });
+geo.plant.forEach(r => ok(r.violations.length === 0, `plant cell compartments correct (${r.state})`, r.violations.slice(0, 3).join('; ')));
+ok(geo.plantCut < 1000 && geo.plantCutOff >= 1000, 'plant cut-away slice switches on and off');
+ok(geo.chloro.length > 0 && geo.chloro.every(([g, d]) => g >= 5 && d >= 3 * g), 'chloroplasts have grana made of separate thylakoid discs', JSON.stringify(geo.chloro.slice(0, 3)));
+ok(geo.leaf.total > 200 && geo.leaf.outside === 0, 'leaf: every chloroplast is inside a mesophyll or guard cell', JSON.stringify(geo.leaf));
+ok(geo.leaf.inEpidermis === 0, 'leaf: no chloroplasts in epidermis cells');
+ok(geo.leaf.stomata >= 3 && geo.leaf.spongy >= 20, 'leaf: stomata and spongy mesophyll present');
+ok(geo.animalCut < 1000 && geo.animalCutOff >= 1000, 'animal cut-away switches on and off');
+ok(geo.bact.near > 2.5, 'bacterium: no ribosome directly in front of the inside viewpoint', `nearest ${geo.bact.near.toFixed(2)}`);
+ok(geo.bact.plasmids >= 1 && geo.bact.dna !== geo.bact.plasmid, 'bacterium: plasmids drawn in a different colour from the chromosome');
+for (const id of ['t_diff', 't_osmo', 't_active']) {
+  await pg.evaluate((i) => window.__expedition.nav.teleportToStop(i), stopIx(id));
+  await pg.waitForTimeout(1200);
+  const txt = await pg.locator('#env-ctrl').innerText();
+  ok(!/\bnull\b|undefined|NaN/.test(txt), `membrane panel (${id}) shows no null/undefined/NaN`);
+  ok(/channel protein/i.test(txt) && /carrier protein/i.test(txt), `membrane panel (${id}) distinguishes channel and carrier proteins`);
+}
+ok(pg.errors.length === 0, 'no errors in the scientific geometry checks', pg.errors.slice(0, 3).join(' | '));
+
 // --- cell cycle
 section('Cell cycle');
 await pg.evaluate(() => window.__expedition.nav.teleportToStop(24));

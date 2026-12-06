@@ -214,8 +214,8 @@ export const SPECIMENS = {
   bacterium: { name: 'Bacterium', um: 2, build: () => { const b = bacterium({ L: 40, R: 9, q: 0.35, ribosomes: 120, pili: false }); b.scale.setScalar(1 / 58); return b; } },
   rbc: { name: 'Red blood cell', um: 7.5, build: () => { const m = redBloodCell(); const g = new THREE.Group(); g.add(m.group); const b = new THREE.Box3().setFromObject(m.group); const s = b.getSize(V()); m.group.scale.setScalar(2 / Math.max(s.x, s.y, s.z)); return g; } },
   sperm: { name: 'Sperm cell', um: 55, build: () => { const m = sperm({ q: 0.5 }); const g = new THREE.Group(); g.add(m.group); const b = new THREE.Box3().setFromObject(m.group); const s = b.getSize(V()); m.group.scale.setScalar(2 / Math.max(s.x, s.y, s.z)); m.group.position.sub(b.getCenter(V()).multiplyScalar(2 / Math.max(s.x, s.y, s.z))); g.userData.update = (tt, dt) => m.update(tt, dt); return g; } },
-  mito: { name: 'Mitochondrion', um: 1.5, build: () => mitochondrion(2, 0.55, 3) },
-  chloro: { name: 'Chloroplast', um: 5, build: () => chloroplast(2, 4) },
+  mito: { name: 'Mitochondrion', um: 1.5, build: () => mitochondrion(2, 0.55, 3, { cut: true }) },
+  chloro: { name: 'Chloroplast', um: 5, build: () => chloroplast(2, 4, { cut: true }) },
   ribo: { name: 'Ribosome', um: 0.025, build: () => new THREE.Mesh(ribosomeGeo(0.5), bioMat({ color: COL.ribosome, key: 'insp-r' })) }
 };
 
@@ -245,10 +245,13 @@ export function openInspector(app, preset = ['animal', 'plant', 'bacterium']) {
       group.add(fit);
       if (obj.userData.update) updaters.push(obj.userData.update);
       const tiny = mode === 'relative' && sp.um / maxUm < 0.01;
-      viewer.addLabel(`${sp.name} · ${fmtLen(sp.um)}${tiny ? ' (too small to see at this scale)' : ''}`, fit, V(0, mode === 'equal' ? 1.25 : Math.max(0.15, sp.um / maxUm * 1.1), 0), { lead: [0, -24] });
+      const top = chosen.every(c => c === 'mito' || c === 'chloro');
+      viewer.addLabel(`${sp.name} · ${fmtLen(sp.um)}${tiny ? ' (too small to see at this scale)' : ''}`, fit, V(0, mode === 'equal' ? (top ? 0.2 : 1.25) : Math.max(0.15, sp.um / maxUm * 1.1), top ? -1.1 : 0), { lead: [0, -24] });
     });
     viewer.onFrame = (dt, tt) => updaters.forEach(f => f(tt, dt));
-    viewer.dist = 3 + n * 1.6;
+    viewer.dist = n === 1 ? 3.3 : 3 + n * 1.6;
+    // cut-open organelles are best seen from above, looking into the cut
+    viewer.rotX = chosen.every(k => k === 'mito' || k === 'chloro') ? -0.85 : -0.35;
     cap.textContent = mode === 'equal'
       ? 'EQUAL DISPLAY SIZE – NOT TO SCALE: each specimen is enlarged by a different amount so that all are the same size on screen. Use this to compare structures.'
       : 'REPRESENTATIVE RELATIVE SIZE: specimens are shown in proportion to their typical real sizes. Tiny structures may be invisible – that is the point!';
